@@ -1,0 +1,50 @@
+{
+  "name": "craft-company-os-monorepo",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "tsx server.ts",
+    "start": "node server.ts",
+    "build": "vite build",
+    "preview": "vite preview",
+    "clean": "rm -rf dist server.js",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test packages/contract/src/metadataValidator.test.ts packages/contract/src/governance.test.ts packages/divine-corpus/src/corpusEngine.test.ts packages/orm-engine/src/ormEngine.test.ts packages/addon-base/src/addonResolver.test.ts apps/api/src/kernel/addonKernel.test.ts apps/api/src/services/corpusRuntimeGate.test.ts apps/api/src/router.test.ts tools/lib/governanceEngine.test.ts",
+    "docs:index": "tsx tools/docs-index.ts",
+    "docs:index:check": "tsx tools/docs-index.ts --check",
+    "govern:check": "tsx tools/govern-check.ts",
+    "gate:local": "tsx tools/gate-local.ts",
+    "gate:ci": "tsx tools/gate-ci.ts",
+    "hooks:install": "chmod +x .githooks/pre-commit && git config core.hooksPath .githooks"
+  },
+  "dependencies": {
+    "@google/genai": "^2.4.0",
+    "@mikro-orm/core": "^7.2.15",
+    "@mikro-orm/sqlite": "^7.2.15",
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.1",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "vite": "^8.3.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "@types/express": "^4.17.21"
+  }
+}

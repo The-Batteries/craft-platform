@@ -1,0 +1,89 @@
+{
+  "$schema": "../schemas/governance-policy.schema.json",
+  "schemaVersion": "1.0.0",
+  "organization": "RockSoul DX Co. — CRAFT Company OS",
+  "updatedAt": "2026-12-17T22:45:00Z",
+  "addonPrefix": "packages/addon-",
+  "boundaryRules": [
+    {
+      "id": "BR-001",
+      "description": "apps/ops must never import backend API, Express, MikroORM, ORM engine, or server addon packages directly",
+      "sourceGlob": "apps/ops/src",
+      "forbiddenImports": ["@craft/api", "@mikro-orm/", "express", "@craft/addon-", "@craft/orm-engine"],
+      "severity": "error"
+    },
+    {
+      "id": "BR-002",
+      "description": "packages/ui must stay purely presentational and never depend on backend API, ORM engine, or addons",
+      "sourceGlob": "packages/ui/src",
+      "forbiddenImports": ["@craft/api", "@mikro-orm/", "express", "@craft/addon-", "@craft/orm-engine"],
+      "severity": "error"
+    },
+    {
+      "id": "BR-003",
+      "description": "packages/contract must remain dependency-free from UI, API, React, and ORM layers",
+      "sourceGlob": "packages/contract/src",
+      "forbiddenImports": ["@craft/ui", "@craft/api", "@craft/addon-", "@craft/orm-engine", "react", "@mikro-orm/"],
+      "severity": "error"
+    },
+    {
+      "id": "BR-004",
+      "description": "packages/design-tokens must have zero imports from other workspace packages or frameworks",
+      "sourceGlob": "packages/design-tokens/src",
+      "forbiddenImports": ["@craft/", "react", "express", "@mikro-orm/"],
+      "severity": "error"
+    },
+    {
+      "id": "BR-005",
+      "description": "apps/api must remain decoupled from React and frontend UI packages",
+      "sourceGlob": "apps/api/src",
+      "forbiddenImports": ["react", "react-dom", "@craft/ui"],
+      "severity": "error"
+    },
+    {
+      "id": "BR-006",
+      "description": "packages/divine-corpus must stay pure and decoupled from React, Express, UI, API, and ORM layers",
+      "sourceGlob": "packages/divine-corpus/src",
+      "forbiddenImports": ["react", "react-dom", "express", "@craft/ui", "@craft/api", "@craft/addon-", "@craft/orm-engine", "@mikro-orm/"],
+      "severity": "error"
+    },
+    {
+      "id": "BR-007",
+      "description": "packages/orm-engine must depend only on @craft/contract and @mikro-orm/core, never addons, API, Express, or UI",
+      "sourceGlob": "packages/orm-engine/src",
+      "forbiddenImports": ["react", "react-dom", "express", "@craft/ui", "@craft/api", "@craft/addon-", "@craft/design-tokens"],
+      "severity": "error"
+    }
+  ],
+  "requiredRootFiles": [
+    "AGENTS.md",
+    "package.json",
+    "tsconfig.json",
+    "vite.config.ts",
+    ".editorconfig",
+    "governance/policy.json",
+    "packages/orm-engine/package.json",
+    "packages/orm-engine/src/index.ts",
+    "schemas/plan.schema.json",
+    "schemas/task.schema.json",
+    "schemas/corpus-scoring.schema.json",
+    "schemas/adr.schema.json",
+    "schemas/doc.schema.json",
+    "docs/index.json",
+    "docs/competitive-and-opportunity-radar.md",
+    "docs/divine-corpus-ontology.md"
+  ],
+  "requiredAgentRules": [
+    ".agents/rules/01-monorepo-boundaries.md",
+    ".agents/rules/02-addon-and-mikroorm.md",
+    ".agents/rules/03-plan-task-protocol.md",
+    ".agents/rules/04-security-and-gates.md",
+    ".agents/rules/05-strategic-intelligence-and-planning.md",
+    ".agents/rules/06-divine-corpus-and-scoring-matrix.md"
+  ],
+  "requiredWorkflows": [
+    ".github/workflows/ci-gate.yml",
+    ".github/workflows/autonomous-docs-and-governance.yml",
+    ".github/workflows/release-autonomous.yml"
+  ]
+}

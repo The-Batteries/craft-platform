@@ -1,0 +1,111 @@
+:root {
+  /* Surface & Neutral Canvas Tokens */
+  --craft-bg-void: #07090e;
+  --craft-bg-obsidian: #0b0d14;
+  --craft-bg-panel: #0d1019;
+  --craft-bg-elevated: #121624;
+  --craft-border-hairline: #1e293b;
+  --craft-border-strong: #334155;
+
+  /* Text Tokens */
+  --craft-text-primary: #f1f5f9;
+  --craft-text-secondary: #cbd5e1;
+  --craft-text-muted: #94a3b8;
+  --craft-text-inverse: #07090e;
+
+  /* Brand & Semantic Accent Tokens */
+  --craft-accent-lime: #d4ff00;
+  --craft-accent-cyan: #00e5ff;
+  --craft-accent-magenta: #ff1f8e;
+  --craft-accent-amber: #f59e0b;
+  --craft-accent-emerald: #34d399;
+
+  /* Typography Tokens */
+  --craft-font-display: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  --craft-font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --craft-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Motion Tokens */
+  --craft-ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+  --craft-duration-fast: 150ms;
+}
+
+.chamfer-panel {
+  clip-path: polygon(
+    12px 0%,
+    calc(100% - 12px) 0%,
+    100% 12px,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    12px 100%,
+    0% calc(100% - 12px),
+    0% 12px
+  );
+}
+
+.chamfer-card {
+  clip-path: polygon(
+    10px 0%,
+    calc(100% - 10px) 0%,
+    100% 10px,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    10px 100%,
+    0% calc(100% - 10px),
+    0% 10px
+  );
+}
+
+.chamfer-sm {
+  clip-path: polygon(
+    7px 0%,
+    calc(100% - 7px) 0%,
+    100% 7px,
+    100% calc(100% - 7px),
+    calc(100% - 7px) 100%,
+    7px 100%,
+    0% calc(100% - 7px),
+    0% 7px
+  );
+}
+
+.chamfer-top-cap {
+  clip-path: polygon(18% 0%, 82% 0%, 100% 100%, 0% 100%);
+}
+
+.hazard-stripes-magenta {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    var(--craft-accent-magenta) 0px,
+    var(--craft-accent-magenta) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+}
+
+.hazard-stripes-amber {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    var(--craft-accent-amber) 0px,
+    var(--craft-accent-amber) 10px,
+    #11131a 10px,
+    #11131a 20px
+  );
+}
+
+.hazard-stripes-lime {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    var(--craft-accent-lime) 0px,
+    var(--craft-accent-lime) 5px,
+    transparent 5px,
+    transparent 10px
+  );
+}
+
+.cyber-grid-bg {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+}

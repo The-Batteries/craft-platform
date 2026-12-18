@@ -1,0 +1,461 @@
+{
+  "$schema": "../schemas/docs-index.schema.json",
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-18T02:47:55Z",
+  "totalDocs": 28,
+  "categories": {
+    "agent-rule": 6,
+    "agent-skill": 5,
+    "agent-const": 1,
+    "guide": 6,
+    "adr": 9,
+    "architecture": 1
+  },
+  "entries": [
+    {
+      "id": "agents-rules-01-monorepo-boundaries",
+      "path": ".agents/rules/01-monorepo-boundaries.md",
+      "title": "Rule 01: Monorepo Boundaries & Import Graph",
+      "category": "agent-rule",
+      "summary": "1. `apps/ops/` MUST NOT import `@craft/api`, `@mikro-orm/*`, `express`, `@craft/addon-*`, or `@craft/orm-engine` (`BR-001`).",
+      "headings": [
+        "Allowed Dependency DAG",
+        "Forbidden Crossings (Checked Automatically via `BR-001`..`BR-007`)",
+        "Adding New Shared Capabilities"
+      ],
+      "wordCount": 194,
+      "sha256": "964c88f62626582c3e6a8e5551d2e53041dddf9d26cfd4b8d260f0fe2a4acfe7",
+      "updatedAt": "2026-12-18T02:45:40Z"
+    },
+    {
+      "id": "agents-rules-02-addon-and-mikroorm",
+      "path": ".agents/rules/02-addon-and-mikroorm.md",
+      "title": "Rule 02: Odoo-Style Addons, `@craft/orm-engine` & MikroORM v7",
+      "category": "agent-rule",
+      "summary": "1. Every business capability lives under `packages/addon-<name>` with its own `package.json` (`@craft/addon-<name>`).",
+      "headings": [
+        "Addon Package Requirements",
+        "MikroORM v7 & Documentation Standards"
+      ],
+      "wordCount": 216,
+      "sha256": "831602c39163fc84a8d399229e62cdc4815b98367f9215fcc605488e93150621",
+      "updatedAt": "2026-12-18T02:45:41Z"
+    },
+    {
+      "id": "agents-rules-03-plan-task-protocol",
+      "path": ".agents/rules/03-plan-task-protocol.md",
+      "title": "Rule 03: Plan ↔ Task JSON Protocol & Timestamps",
+      "category": "agent-rule",
+      "summary": "Every engineering initiative is represented as structured JSON under `governance/`:",
+      "headings": [
+        "Bidirectional Traceability",
+        "Mandatory Integrity Invariants"
+      ],
+      "wordCount": 143,
+      "sha256": "5e36318427097c77e100945a9413ffce310bdc720a95b56ea10dfb6c3863a83c",
+      "updatedAt": "2026-12-17T22:51:02Z"
+    },
+    {
+      "id": "agents-rules-04-security-and-gates",
+      "path": ".agents/rules/04-security-and-gates.md",
+      "title": "Rule 04: Security Invariants & Local/CI Gates",
+      "category": "agent-rule",
+      "summary": "1. Zero Hardcoded Secrets: Never commit API keys, tokens, or credentials. Document variables in `.env.example`.",
+      "headings": [
+        "Security Baseline",
+        "Two-Tier Gate Architecture"
+      ],
+      "wordCount": 169,
+      "sha256": "f2c8c882f51b4ab915be84d441bcdc6f273b2bc0375621cc5ae05603c25d1fa5",
+      "updatedAt": "2026-12-17T22:51:05Z"
+    },
+    {
+      "id": "agents-rules-05-strategic-intelligence-and-planning",
+      "path": ".agents/rules/05-strategic-intelligence-and-planning.md",
+      "title": "Rule 05: Strategic Intelligence, 6-Source Research & Planning Protocol",
+      "category": "agent-rule",
+      "summary": "Every major milestone, quarterly roadmap, architectural pivot, or new product initiative in CRAFT Company OS MUST follow this mandatory 8-stage strategic cycle before committing ne",
+      "headings": [
+        "Purpose",
+        "Mandatory 8-Stage Strategic Cycle"
+      ],
+      "wordCount": 404,
+      "sha256": "4f6c7ca2d72b08707a46fb32c5aecc401bdd26ca4c6a8f9d5ab7cb7b6f5bd56a",
+      "updatedAt": "2026-12-17T23:13:37Z"
+    },
+    {
+      "id": "agents-rules-06-divine-corpus-and-scoring-matrix",
+      "path": ".agents/rules/06-divine-corpus-and-scoring-matrix.md",
+      "title": "Rule 06 — Divine Corpus, Ontology & Domain Scoring Matrix Mandate",
+      "category": "agent-rule",
+      "summary": "> Status: Permanent · Blocking in Local Gate (`npm run gate:local`) and CI Gate (`npm run gate:ci`).",
+      "headings": [
+        "1. Scriptural Authority Hierarchy (4-Kitab Corpus)",
+        "2. Divine ↔ Enterprise Ontology Binding (`ONT-*`)",
+        "3. Mandatory 5-Dimension × 8-Domain Scoring Matrix",
+        "4. Non-Bypass Enforcement"
+      ],
+      "wordCount": 426,
+      "sha256": "61e766484300a47c6ba56ee4d9e4cb112c01e31aa1a424f785c303ae5c20e3cc",
+      "updatedAt": "2026-12-17T23:31:44Z"
+    },
+    {
+      "id": "agents-skills-corpus-grounded-scoring-skill",
+      "path": ".agents/skills/corpus-grounded-scoring/SKILL.md",
+      "title": "Skill: Corpus-Grounded Scoring & Ontological Binding",
+      "category": "agent-skill",
+      "summary": "Use this skill whenever creating a new `PLAN-YYYY-NNN.json`, `TASK-YYYY-NNN.json`, ADR, or high-impact autonomous agent proposal.",
+      "headings": [
+        "Step-by-Step Procedure"
+      ],
+      "wordCount": 218,
+      "sha256": "19076d4be0fa11f490cac1ef57bd2801c756804d6506d3c4e33e421f8e9a88f5",
+      "updatedAt": "2026-12-17T23:31:51Z"
+    },
+    {
+      "id": "agents-skills-create-addon-skill",
+      "path": ".agents/skills/create-addon/SKILL.md",
+      "title": "Skill: Create Odoo-Style Addon (`packages/addon-<name>`)",
+      "category": "agent-skill",
+      "summary": "1. Choose a lowercase hyphenated domain name (e.g., `packages/addon-billing`).",
+      "headings": [
+        "Steps"
+      ],
+      "wordCount": 95,
+      "sha256": "26716cb94788dfd39339331590ac0ad8bcb042e68b145030bc0752c3c19b2994",
+      "updatedAt": "2026-12-17T22:51:06Z"
+    },
+    {
+      "id": "agents-skills-run-enterprise-gates-skill",
+      "path": ".agents/skills/run-enterprise-gates/SKILL.md",
+      "title": "Skill: Run Enterprise Quality Gates",
+      "category": "agent-skill",
+      "summary": "1. Regenerate documentation index after any Markdown edit:",
+      "headings": [
+        "Commands",
+        "Failure Handling"
+      ],
+      "wordCount": 81,
+      "sha256": "57e6c0ba0f772f3d6bac111cbf950355aeeb80a3c3e27d0a9db84afa7b388917",
+      "updatedAt": "2026-12-17T22:51:11Z"
+    },
+    {
+      "id": "agents-skills-strategic-audit-and-planning-skill",
+      "path": ".agents/skills/strategic-audit-and-planning/SKILL.md",
+      "title": "Skill: Strategic Audit, 6-Source Research & Planning Cycle",
+      "category": "agent-skill",
+      "summary": "Invoke this skill whenever preparing a new milestone plan, quarterly review, competitive benchmark, or new addon proposal.",
+      "headings": [
+        "Step-by-Step Execution"
+      ],
+      "wordCount": 250,
+      "sha256": "a26f72bfa222e5ec35a119be28b760190aabf546c3cd4f1df40d1d5f865d83c2",
+      "updatedAt": "2026-12-17T23:13:41Z"
+    },
+    {
+      "id": "agents-skills-write-adr-skill",
+      "path": ".agents/skills/write-adr/SKILL.md",
+      "title": "Skill: Write Architecture Decision Record (ADR)",
+      "category": "agent-skill",
+      "summary": "1. Inspect `docs/adr/` to determine the next zero-padded sequence number (`NNNN`).",
+      "headings": [
+        "Steps"
+      ],
+      "wordCount": 80,
+      "sha256": "5f71c5da27a5b89a3fcf18cd6e9c0f91a5876f7904dc16bf8bcea124d3609d4a",
+      "updatedAt": "2026-12-17T22:51:08Z"
+    },
+    {
+      "id": "agents",
+      "path": "AGENTS.md",
+      "title": "AGENTS.md — CRAFT Company OS Autonomous Engineering Constitution",
+      "category": "agent-const",
+      "summary": "This repository is governed for both human engineers and autonomous coding agents (Claude, Codex, OpenCode, ACP). Every change MUST comply with these rules and pass the automated L",
+      "headings": [
+        "1. Repository Topology & Non-Negotiable Boundaries",
+        "2. Mandatory Rulebooks (`.agents/rules/`)",
+        "3. Repeatable Agent Skills (`.agents/skills/`)",
+        "4. Autonomous Delivery Protocol (Plan ↔ Task ↔ Corpus ↔ Gate)"
+      ],
+      "wordCount": 487,
+      "sha256": "e292e0ee5c8033dcedecb3b2aaf11c3a74532f4fc67e06602db3fe66de3e25a1",
+      "updatedAt": "2026-12-17T23:32:08Z"
+    },
+    {
+      "id": "docs-addon-authoring",
+      "path": "docs/addon-authoring.md",
+      "title": "Addon Authoring Guide (Odoo-Style Slim DSL)",
+      "category": "guide",
+      "summary": "In CRAFT Company OS, every domain feature lives inside its own package under `packages/addon-<name>`. Using `@craft/orm-engine`, addon authors define models once using `fields.*` a",
+      "headings": [
+        "1. Package Layout",
+        "2. Declare a Slim Model with `@craft/orm-engine`",
+        "3. Extend Another Addon's Model (`_inherit`)",
+        "4. Export the `AddonModule` & Register in `AddonKernel`",
+        "References"
+      ],
+      "wordCount": 480,
+      "sha256": "7db7c9bb30ba395c1f7f19c9fa6e35c6576cd1055b43ba1976995675b0c5c774",
+      "updatedAt": "2026-12-18T02:45:38Z"
+    },
+    {
+      "id": "docs-adr-0001-monorepo-workspace-architecture",
+      "path": "docs/adr/0001-monorepo-workspace-architecture.md",
+      "title": "ADR-0001: Monorepo Workspace Architecture (`apps/api` & `apps/ops`)",
+      "category": "adr",
+      "summary": "The initial prototype combined UI components, static mock data, and application state inside a single `/src` directory. To support real persistence, modular business addons, reusab",
+      "headings": [
+        "Context",
+        "Decision",
+        "Consequences",
+        "References"
+      ],
+      "wordCount": 257,
+      "sha256": "32a30ef36f02840a29938bd005b5abb4d51d11f80f62463c6650112a1efd41bd",
+      "updatedAt": "2026-12-18T02:45:00Z"
+    },
+    {
+      "id": "docs-adr-0002-odoo-style-addon-kernel-mikroorm",
+      "path": "docs/adr/0002-odoo-style-addon-kernel-mikroorm.md",
+      "title": "ADR-0002: Odoo-Style Addon Kernel & MikroORM v7 Persistence",
+      "category": "adr",
+      "summary": "Enterprise operating systems span many orthogonal domains (Organization, Finance, Workflows, Intelligence, Engineering, Operations). Hardcoding every entity, seed script, and Expre",
+      "headings": [
+        "Context",
+        "Decision",
+        "Consequences",
+        "References"
+      ],
+      "wordCount": 239,
+      "sha256": "0fea58e931663220a71a1fbb0ca23028a496245c1160ebb85695a52f94034a31",
+      "updatedAt": "2026-12-18T02:45:01Z"
+    },
+    {
+      "id": "docs-adr-0003-metadata-driven-ui-engine",
+      "path": "docs/adr/0003-metadata-driven-ui-engine.md",
+      "title": "ADR-0003: Metadata-Driven UI Engine",
+      "category": "adr",
+      "summary": "With 7+ addons exposing over a dozen distinct operational entities (Departments, Team Members, Invoices, Workflow Runs, AI Agents, Resources, Customers, Messages, Alerts, Connector",
+      "headings": [
+        "Context",
+        "Decision",
+        "Consequences",
+        "References"
+      ],
+      "wordCount": 224,
+      "sha256": "815e4353ade2bba68300f2ed437a73ea265243f9a163cdb0b12949a6d1b877d0",
+      "updatedAt": "2026-12-18T02:45:02Z"
+    },
+    {
+      "id": "docs-adr-0004-design-tokens-and-centralized-ui",
+      "path": "docs/adr/0004-design-tokens-and-centralized-ui.md",
+      "title": "ADR-0004: Centralized Design Tokens & Shared UI Library",
+      "category": "adr",
+      "summary": "CRAFT Company OS relies on a distinct cyber-industrial visual language: deep obsidian surfaces (`#07090E`, `#0D1119`), high-voltage chartreuse accents (`#D4FF00`), electric cyan (`",
+      "headings": [
+        "Context",
+        "Decision",
+        "Consequences",
+        "References"
+      ],
+      "wordCount": 181,
+      "sha256": "155d3b7df0ee5090a3347da7a97dffe285c5657d6a6f71998bf7dfe2d8d57295",
+      "updatedAt": "2026-12-18T02:45:04Z"
+    },
+    {
+      "id": "docs-adr-0005-enterprise-governance-and-autonomous-gates",
+      "path": "docs/adr/0005-enterprise-governance-and-autonomous-gates.md",
+      "title": "ADR-0005: Enterprise Governance, Autonomous CI/CD & Quality Gates",
+      "category": "adr",
+      "summary": "Scaling a modular monorepo with both human engineers and autonomous coding agents requires machine-enforced architecture rules, deterministic documentation discovery, traceable Pla",
+      "headings": [
+        "Context",
+        "Decision",
+        "Consequences",
+        "References"
+      ],
+      "wordCount": 274,
+      "sha256": "700d9e3cb0e76a15e21d2a854f1d0ee595c2c2164430e3d28eb6a90edec93588",
+      "updatedAt": "2026-12-18T02:45:06Z"
+    },
+    {
+      "id": "docs-adr-adr-0006-divine-ontology-corpus-and-scoring-matrix",
+      "path": "docs/adr/ADR-0006-divine-ontology-corpus-and-scoring-matrix.md",
+      "title": "ADR-0006: Divine ↔ Ontology ↔ Corpus Engine & Mandatory Domain Scoring Matrix",
+      "category": "adr",
+      "summary": "Previous governance rules (`Rule 01`–`Rule 05`) established monorepo isolation, Plan ↔ Task bidirectional schemas, Docs Indexing, and 6-source strategic research including Al-Qur'a",
+      "headings": [
+        "Context",
+        "Decision",
+        "Consequences",
+        "References"
+      ],
+      "wordCount": 298,
+      "sha256": "d8218c4e65526d9392d389b44057c7e545da9ff551193365906eef8e3964c9a2",
+      "updatedAt": "2026-12-18T02:45:08Z"
+    },
+    {
+      "id": "docs-adr-adr-0007-odoo-parity-orm-addon-metadata-audit-engine",
+      "path": "docs/adr/ADR-0007-odoo-parity-orm-addon-metadata-audit-engine.md",
+      "title": "ADR-0007: Odoo-Parity Architecture Lock — ORM Engine, Addon Inheritance, `ir.*` Meta-Models, Field-Level Audit Trail & Metadata UI",
+      "category": "adr",
+      "summary": "CRAFT Company OS v1.0.0 already ships a verified monorepo (`apps/api`, `apps/ops`, `packages/*`), 7 Odoo-inspired addons (`packages/addon-*`) booted via Kahn topological resolution",
+      "headings": [
+        "1. Context",
+        "2. Architectural Decision (Locked Specification)",
+        "Layer A — Odoo-Parity ORM Engine & Model Registry (`odoo/orm/*` Equivalent)",
+        "Layer B — Information Repository Meta-Models (`ir.*` in `addon-base`)",
+        "Layer C — Dual-Layer Field Audit Trail, Chatter & Divine Kitabah Unification",
+        "Layer D — Relational Field Types & Full Odoo Metadata UI Engine (`@craft/contract` + `@craft/ui`)",
+        "Layer E — Security & Multi-Company Enforcement (`res.users`, `res.groups`, `ir.model.access`, `ir.rule`)",
+        "3. Non-Negotiable Guardrails (Avoiding Odoo Anti-Patterns)",
+        "4. Phased Implementation Roadmap (`PLAN-2026-006`)",
+        "5. Consequences"
+      ],
+      "wordCount": 1661,
+      "sha256": "0cf2af1b5b55c9be671fd966311bb20815dde7224f7279a6f0ca172aabd24212",
+      "updatedAt": "2026-12-18T02:45:09Z"
+    },
+    {
+      "id": "docs-adr-adr-0008-dedicated-orm-engine-package",
+      "path": "docs/adr/ADR-0008-dedicated-orm-engine-package.md",
+      "title": "ADR-0008: Dedicated Odoo-Parity ORM Engine Package (`@craft/orm-engine`)",
+      "category": "adr",
+      "summary": "Following `ADR-0007`, CRAFT Company OS implemented Odoo-style ORM primitives (`CraftEnv`, `ModelRegistry`, `domainCompiler`, `CraftRecordset`, `Command`, `SecurityEngine`) directly",
+      "headings": [
+        "Context",
+        "Decision",
+        "Consequences",
+        "References"
+      ],
+      "wordCount": 457,
+      "sha256": "23a3dff6231c99dc499b6a9f0bb3eca36dc4350c6a9aee30ef0b9cb7784a5879",
+      "updatedAt": "2026-12-18T02:45:25Z"
+    },
+    {
+      "id": "docs-adr-adr-0009-machine-auditable-docs-and-adr-schemas",
+      "path": "docs/adr/ADR-0009-machine-auditable-docs-and-adr-schemas.md",
+      "title": "ADR-0009: Machine-Auditable Documentation & ADR Schema Enforcement",
+      "category": "adr",
+      "summary": "Prior to this decision, `docs/index.json` tracked file paths, word counts, and SHA-256 content hashes via `npm run docs:index`, while `governance/plans/` and `governance/tasks/` en",
+      "headings": [
+        "Context",
+        "Decision",
+        "Consequences",
+        "References"
+      ],
+      "wordCount": 399,
+      "sha256": "55c438614eab25731fec4795be691ac70825c766005825ddd66bad3319935745",
+      "updatedAt": "2026-12-18T02:47:12Z"
+    },
+    {
+      "id": "docs-architecture",
+      "path": "docs/architecture.md",
+      "title": "CRAFT Company OS — Monorepo Architecture",
+      "category": "architecture",
+      "summary": "CRAFT Company OS is structured as a modular TypeScript monorepo where every business capability is packaged as an Odoo-style addon powered by `@craft/orm-engine` and MikroORM v7, w",
+      "headings": [
+        "Workspace Topology",
+        "Runtime Layers",
+        "Dependency Direction Rules (`BR-001`–`BR-007`)",
+        "Related Documents"
+      ],
+      "wordCount": 565,
+      "sha256": "58d2686c0fbbd8d0a20ae511228836febc8a7d2f3792072fbd7f5dd17a1e7788",
+      "updatedAt": "2026-12-18T02:45:36Z"
+    },
+    {
+      "id": "docs-competitive-and-opportunity-radar",
+      "path": "docs/competitive-and-opportunity-radar.md",
+      "title": "CRAFT Company OS — Competitive Landscape & Blue Ocean Opportunity Radar",
+      "category": "guide",
+      "summary": "Legacy ERPs own System of Record without native agent control planes; AI agent frameworks own System of Intelligence without governed business ledgers; enterprise giants own Govern",
+      "headings": [
+        "1. Competitor Benchmark Matrix",
+        "Key Competitive Deep Insight",
+        "2. New Opportunity Discovery (Blue Ocean Wedges)",
+        "3. Execution Plan (`PLAN-2026-004` ↔ `TASK-2026-009..011`)"
+      ],
+      "wordCount": 559,
+      "sha256": "9945fee9e3728b0392b7d56efd6f738ff4375e5f0d89e43c8e928e68d7e4082a",
+      "updatedAt": "2026-12-18T02:45:54Z"
+    },
+    {
+      "id": "docs-divine-corpus-ontology",
+      "path": "docs/divine-corpus-ontology.md",
+      "title": "CRAFT Divine ↔ Ontology ↔ Corpus Engine & Domain Scoring Matrix",
+      "category": "guide",
+      "summary": "> Package: `@craft/divine-corpus` (`packages/divine-corpus`) · Schema: `schemas/corpus-scoring.schema.json` · Rule: `.agents/rules/06-divine-corpus-and-scoring-matrix.md`",
+      "headings": [
+        "1. Purpose & Epistemic Architecture",
+        "2. Scoring Matrix Formula & Guardrails",
+        "Guardrail Penalties & Verdicts",
+        "3. Live API & Console Integration"
+      ],
+      "wordCount": 451,
+      "sha256": "0dcc1d0b8840ba6f94cd3dcee6f2be107432d1e21f5c6d21cd59c555cef7d2b8",
+      "updatedAt": "2026-12-18T02:45:52Z"
+    },
+    {
+      "id": "docs-enterprise-audit-and-roadmap",
+      "path": "docs/enterprise-audit-and-roadmap.md",
+      "title": "CRAFT Company OS — Enterprise Evaluation, Audit, Research & Roadmap (2026)",
+      "category": "guide",
+      "summary": "1. Strict Monorepo Isolation: 5 automated boundary rules (`BR-001`..`BR-005`) enforce zero forbidden imports across 26 source files (`apps/ops` never imports backend ORM or API cod",
+      "headings": [
+        "1. Progress Inventory (As-Built Snapshot)",
+        "2. Architecture, Quality & Security Audit",
+        "Verified Strengths",
+        "Enterprise Production Gaps Identified",
+        "3. Four-Pillar Research Synthesis",
+        "A. GitHub Trending (Agent OS, Orchestration & Company-as-Code)",
+        "B. Al-Qur'an Governance Principles (Ethical & Structural Bedrock)",
+        "C. Worldwide Enterprise AI News & Standards",
+        "D. Research Papers (AIOS & Multi-Agent Software Engineering)",
+        "4. Next-Phase Roadmap (`PLAN-2026-003` — Target `v1.0.0`)"
+      ],
+      "wordCount": 889,
+      "sha256": "92cd3f2373a4619dbd0e3b8ef11fe7e0f633632fcb6162225e453697a0ad1155",
+      "updatedAt": "2026-12-18T02:45:53Z"
+    },
+    {
+      "id": "docs-metadata-ui-dsl",
+      "path": "docs/metadata-ui-dsl.md",
+      "title": "Metadata-Driven UI DSL Specification",
+      "category": "guide",
+      "summary": "The Metadata UI DSL in `@craft/contract` decouples domain data modeling from frontend view implementation. Every addon describes its models declaratively; `@craft/ui` renders compl",
+      "headings": [
+        "Core Schema Types",
+        "`ModelMetadata`",
+        "`FieldMetadata`",
+        "Single Source of Truth for Validation",
+        "Related Documents"
+      ],
+      "wordCount": 362,
+      "sha256": "a7586e05c876edb4e71f6d5465a4540b9b9e821f342b05bac261d46ee95355b3",
+      "updatedAt": "2026-12-18T02:47:12Z"
+    },
+    {
+      "id": "docs-odoo-architecture-parity-audit",
+      "path": "docs/odoo-architecture-parity-audit.md",
+      "title": "CRAFT Company OS v1.0.0 — Deep Architectural Audit & Odoo (`github.com/odoo/odoo`) Parity Cross-Check",
+      "category": "guide",
+      "summary": "CRAFT Company OS v1.0.0 has built an exceptionally clean monorepo + governance + Divine Corpus + live AI agent foundation. When cross-checked rigorously against the real `odoo/odoo",
+      "headings": [
+        "1. Executive Summary & Overall Parity Score",
+        "2. Detailed Pillar-by-Pillar Gap Cross-Check",
+        "2.1 ORM Engine, Recordset & Execution Environment (`odoo/orm/`)",
+        "2.2 Addon Inheritance & Registry (`odoo/orm/registry.py` & `odoo/modules/`)",
+        "2.3 Metadata Field Types & Computed Graph (`odoo/orm/fields.py`)",
+        "2.4 Audit Trail & Chatter (`mail.thread`, `mail.tracking.value` + OCA `auditlog`)",
+        "2.5 Security, RBAC & Multi-Company Isolation (`ir.model.access`, `ir.rule`)",
+        "2.6 Metadata UI Engine & Web RPC (`odoo/addons/web/`)",
+        "3. Deep Architectural Insights (Why This Direction Is a Category Winner)",
+        "4. Locked Execution Blueprint (`PLAN-2026-006`)"
+      ],
+      "wordCount": 1695,
+      "sha256": "cd828d14f02cfc43c9f5d7a96fda3bf791eb0a0677e2668c5ae51d153b02a112",
+      "updatedAt": "2026-12-18T02:45:55Z"
+    }
+  ]
+}
