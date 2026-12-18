@@ -59,6 +59,9 @@
       "@craft/addon-operations": [
         "./packages/addon-operations/src/index.ts"
       ],
+      "@craft/addon-radar": [
+        "./packages/addon-radar/src/index.ts"
+      ],
       "@craft/api": [
         "./apps/api/src/index.ts"
       ]

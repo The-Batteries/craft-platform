@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CraftEnv } from '@craft/addon-base';
 import { AddonKernel } from './AddonKernel';
 
-test('AddonKernel boots all 7 addons with _inherit extensions, relational models, sequence numbering, and audit diffs', async () => {
+test('AddonKernel boots all 8 addons with _inherit extensions, relational models, sequence numbering, and audit diffs', async () => {
   const kernel = new AddonKernel();
   await kernel.boot(':memory:');
 
@@ -20,7 +20,7 @@ test('AddonKernel boots all 7 addons with _inherit extensions, relational models
         meta.loadOrder.indexOf('addon-finance') <
           meta.loadOrder.indexOf('addon-intelligence'),
     );
-    assert.equal(Object.keys(meta.models).length, 12);
+    assert.equal(Object.keys(meta.models).length, 16);
 
     // Cross-addon _inherit: addon-intelligence merged corpusRiskLevel onto finance.invoice
     const invoiceFields = meta.models['finance.invoice'].fields.map((f) => f.name);

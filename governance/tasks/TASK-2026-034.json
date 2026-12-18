@@ -1,0 +1,43 @@
+{
+  "$schema": "../../schemas/task.schema.json",
+  "schemaVersion": "1.0.0",
+  "id": "TASK-2026-034",
+  "planId": "PLAN-2026-010",
+  "title": "Build Priority-First Command Deck Surface",
+  "description": "Replace the hero-first Command Center with a ranked-priority Deck containing at most five deterministic priorities, current missions, agent fleet state, resource availability, recent activity, and context-aware deep links into the Workbench.",
+  "addonScope": "apps/ops",
+  "ownerAgent": "Product Design Agent",
+  "priority": "P1",
+  "status": "done",
+  "createdAt": "2026-12-18T07:08:00Z",
+  "updatedAt": "2026-12-18T14:45:00Z",
+  "completedAt": "2026-12-18T14:45:00Z",
+  "gateEvidence": [
+    {
+      "gate": "local",
+      "passed": true,
+      "verifiedAt": "2026-12-18T13:51:09Z"
+    }
+  ],
+  "dependsOn": ["TASK-2026-033"],
+  "deliverables": [
+    "apps/ops/src/surfaces/CommandDeck",
+    "apps/ops/src/lib/priorityRanking.ts",
+    "apps/ops/src/lib/priorityRanking.test.ts"
+  ],
+  "corpusRef": {
+    "domain": "strategy",
+    "corpusIds": ["QUR-042-038", "QUR-016-090", "QUR-083-001"],
+    "ontologyIds": ["ONT-SHURA", "ONT-TABAYYUN", "ONT-IHSAN"],
+    "scoringMatrix": {
+      "corpusAlignment": 4.9,
+      "amanahSecurity": 4.8,
+      "kitabahAuditability": 4.8,
+      "mizanPrecision": 4.9,
+      "ihsanImpact": 5.0,
+      "weightedScore": 97.5,
+      "grade": "S"
+    },
+    "rationale": "Ranked priorities make what matters visible at a glance, converting deliberation into clear, well-understood action for the operator."
+  }
+}

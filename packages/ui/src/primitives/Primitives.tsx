@@ -1,5 +1,4 @@
 import React from 'react';
-import { X } from 'lucide-react';
 
 export interface PanelShellProps {
   children: React.ReactNode;
@@ -82,60 +81,4 @@ export const RadialGauge: React.FC<RadialGaugeProps> = ({
   );
 };
 
-export interface ModalFrameProps {
-  open: boolean;
-  title: string;
-  subtitle?: string;
-  onClose: () => void;
-  children: React.ReactNode;
-  maxWidthClass?: string;
-}
-
-export const ModalFrame: React.FC<ModalFrameProps> = ({
-  open,
-  title,
-  subtitle,
-  onClose,
-  children,
-  maxWidthClass = 'max-w-md',
-}) => {
-  if (!open) return null;
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-    >
-      <div
-        className="fixed inset-0 bg-black/75 backdrop-blur-xs"
-        onClick={onClose}
-        aria-hidden="true"
-      />
-      <div
-        className={`relative z-10 w-full ${maxWidthClass} rounded-lg border border-slate-700 bg-[#0C101A] p-5 space-y-4 shadow-2xl max-h-[88vh] overflow-y-auto`}
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
-          <div>
-            <h2 className="font-[var(--font-display)] font-bold text-base text-white">
-              {title}
-            </h2>
-            {subtitle && (
-              <p className="text-[11px] text-slate-400 mt-0.5">{subtitle}</p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={`Close ${title}`}
-            className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-};
+export { ModalFrame, type ModalFrameProps } from './ModalFrame';

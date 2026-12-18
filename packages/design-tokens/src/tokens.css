@@ -28,6 +28,64 @@
   /* Motion Tokens */
   --craft-ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
   --craft-duration-fast: 150ms;
+
+  /* Semantic Surface Tokens */
+  --craft-surface-void: var(--craft-bg-void);
+  --craft-surface-base: var(--craft-bg-obsidian);
+  --craft-surface-panel: var(--craft-bg-panel);
+  --craft-surface-raised: var(--craft-bg-elevated);
+  --craft-surface-interactive: #181d2c;
+  --craft-surface-overlay: rgba(7, 9, 14, 0.78);
+
+  /* Semantic Border Tokens */
+  --craft-border-subtle: var(--craft-border-hairline);
+  --craft-border-default: var(--craft-border-strong);
+  --craft-border-focus: var(--craft-accent-cyan);
+
+  /* Semantic Text Tokens */
+  --craft-text-disabled: #64748b;
+
+  /* Signal Tokens */
+  --craft-signal-primary: var(--craft-accent-lime);
+  --craft-signal-primary-soft: #e1ff4d;
+  --craft-signal-info: var(--craft-accent-cyan);
+  --craft-signal-attention: var(--craft-accent-magenta);
+  --craft-signal-warning: var(--craft-accent-amber);
+  --craft-signal-positive: var(--craft-accent-emerald);
+
+  /* Status Tokens */
+  --craft-status-idle: #64748b;
+  --craft-status-queued: #94a3b8;
+  --craft-status-running: var(--craft-accent-cyan);
+  --craft-status-blocked: var(--craft-accent-amber);
+  --craft-status-failed: var(--craft-accent-magenta);
+  --craft-status-succeeded: var(--craft-accent-emerald);
+  --craft-status-review: var(--craft-accent-lime);
+
+  /* Motion Scale */
+  --craft-duration-instant: 80ms;
+  --craft-duration-base: 240ms;
+  --craft-duration-slow: 380ms;
+  --craft-duration-deliberate: 600ms;
+  --craft-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --craft-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --craft-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Density Tokens */
+  --craft-control-compact: 24px;
+  --craft-control-comfortable: 28px;
+  --craft-control-spacious: 32px;
+  --craft-row-compact: 28px;
+  --craft-row-comfortable: 36px;
+  --craft-row-spacious: 44px;
+
+  /* Layering */
+  --craft-z-rail: 20;
+  --craft-z-dock: 30;
+  --craft-z-overlay: 40;
+  --craft-z-modal: 50;
+  --craft-z-palette: 60;
+  --craft-z-toast: 70;
 }
 
 .chamfer-panel {

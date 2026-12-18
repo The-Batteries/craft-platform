@@ -80,10 +80,115 @@ export const geometry = {
   },
 } as const;
 
+export const semantic = {
+  surface: {
+    void: colors.canvas.void,
+    base: colors.canvas.obsidian,
+    panel: colors.canvas.panel,
+    raised: colors.canvas.elevated,
+    interactive: colors.canvas.hover,
+    overlay: 'rgba(7, 9, 14, 0.78)',
+  },
+  border: {
+    subtle: colors.border.hairline,
+    strong: colors.border.strong,
+    focus: colors.accent.cyan,
+  },
+  text: {
+    primary: colors.text.primary,
+    secondary: colors.text.secondary,
+    muted: colors.text.muted,
+    disabled: colors.text.subtle,
+    inverse: colors.text.inverse,
+  },
+  signal: {
+    primary: colors.accent.lime,
+    primarySoft: colors.accent.limeSoft,
+    info: colors.accent.cyan,
+    attention: colors.accent.magenta,
+    warning: colors.accent.amber,
+    positive: colors.accent.emerald,
+  },
+  status: {
+    idle: colors.text.subtle,
+    queued: colors.text.muted,
+    running: colors.accent.cyan,
+    blocked: colors.accent.amber,
+    failed: colors.accent.magenta,
+    succeeded: colors.accent.emerald,
+    review: colors.accent.lime,
+  },
+} as const;
+
+export const motion = {
+  duration: {
+    instant: '80ms',
+    fast: '150ms',
+    base: '240ms',
+    slow: '380ms',
+    deliberate: '600ms',
+  },
+  easing: {
+    standard: 'cubic-bezier(0.2, 0, 0, 1)',
+    enter: 'cubic-bezier(0.16, 1, 0.3, 1)',
+    exit: 'cubic-bezier(0.4, 0, 1, 1)',
+    settle: 'cubic-bezier(0.16, 1, 0.3, 1)',
+  },
+} as const;
+
+export const density = {
+  control: {
+    compact: '24px',
+    comfortable: '28px',
+    spacious: '32px',
+  },
+  row: {
+    compact: '28px',
+    comfortable: '36px',
+    spacious: '44px',
+  },
+} as const;
+
+export const spacing = {
+  0: '0',
+  1: '4px',
+  2: '8px',
+  3: '12px',
+  4: '16px',
+  5: '20px',
+  6: '24px',
+  8: '32px',
+  10: '40px',
+  12: '48px',
+} as const;
+
+export const elevation = {
+  flat: 'none',
+  raised: '0 1px 0 0 rgba(255, 255, 255, 0.03) inset, 0 1px 2px rgba(0, 0, 0, 0.4)',
+  overlay: '0 8px 24px rgba(0, 0, 0, 0.45)',
+  modal: '0 24px 64px rgba(0, 0, 0, 0.6)',
+} as const;
+
+export const zIndex = {
+  base: 0,
+  rail: 20,
+  dock: 30,
+  overlay: 40,
+  modal: 50,
+  palette: 60,
+  toast: 70,
+} as const;
+
 export const designTokens = {
   colors,
+  semantic,
   typography,
   geometry,
+  motion,
+  density,
+  spacing,
+  elevation,
+  zIndex,
 } as const;
 
 export type DesignTokens = typeof designTokens;

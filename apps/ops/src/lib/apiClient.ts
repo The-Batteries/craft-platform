@@ -6,6 +6,9 @@ import type {
   AuthSessionDto,
   AuthStatusDto,
   BootstrapMetadataResponse,
+  CanvasGraphDto,
+  CanvasGraphId,
+  CanvasGraphSaveInput,
   CorpusEntryDto,
   DashboardSnapshotResponse,
   DecisionAuditDto,
@@ -42,6 +45,8 @@ import type {
   WorkItemScoreInput,
   WorkItemScoreResult,
   WorkspaceDto,
+  WorkspaceContextDto,
+  WorkspaceUpdateInput,
 } from '@craft/contract';
 
 export { CraftClientSdk, craftSdk };
@@ -260,6 +265,13 @@ export const apiClient = {
   createWorkspace: (name: string, icon: WorkspaceDto['icon']): Promise<WorkspaceDto> =>
     craftSdk.workspaces.create(name, icon),
 
+  listWorkspaces: (): Promise<WorkspaceDto[]> => craftSdk.workspaces.list(),
+
+  getWorkspaceContext: (id: string) => craftSdk.workspaces.getContext(id),
+
+  updateWorkspace: (id: string, input: WorkspaceUpdateInput): Promise<WorkspaceDto> =>
+    craftSdk.workspaces.update(id, input),
+
   toggleProvider: (id: string): Promise<EngineeringProviderDto[]> =>
     craftSdk.providers.toggle(id),
 
@@ -336,4 +348,11 @@ export const apiClient = {
     format: 'json' | 'csv',
     params?: { q?: string; model?: string; method?: string },
   ): Promise<void> => craftSdk.audit.downloadFieldExport(format, params),
+
+  // -------------------- Canvas Graphs --------------------
+  loadCanvasGraph: (kind: CanvasGraphId): Promise<CanvasGraphDto> =>
+    craftSdk.canvas.load(kind),
+
+  saveCanvasGraph: (kind: CanvasGraphId, input: CanvasGraphSaveInput): Promise<CanvasGraphDto> =>
+    craftSdk.canvas.save(kind, input),
 };

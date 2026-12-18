@@ -31,7 +31,10 @@ import type {
 import { MetadataFormModal } from './MetadataFormModal';
 import { MetadataFormView } from './MetadataFormView';
 import { MetadataPivotGraphView } from './MetadataPivotGraphView';
-import { ModalFrame } from '../primitives/Primitives';
+import { MetadataListView } from './MetadataListView';
+import { ContextDock } from './ContextDock';
+import { ModalFrame } from '../primitives/ModalFrame';
+import type { InspectorContext } from '../inspector/InspectorRegistry';
 
 export interface MetadataModelViewProps {
   metadata: ModelMetadata;
@@ -85,6 +88,7 @@ export interface MetadataModelViewProps {
   ) => Promise<void>;
   initialRecordId?: string | null;
   onConsumeInitialRecordId?: () => void;
+  onRecordSelectionChange?: (recordId: string | null) => void;
   onOpenRelation?: (targetModel: string, recordId: string) => void;
   onNavigateSmartButton?: (btn: SmartButtonCountDto) => void;
   onUploadAttachment?: (model: string, recordId: string, file: File) => Promise<void>;
@@ -102,7 +106,7 @@ export interface MetadataModelViewProps {
   relationLabelMap?: Record<string, Record<string, string>>;
 }
 
-function formatFieldValue(field: FieldMetadata, value: unknown): string {
+export function formatFieldValue(field: FieldMetadata, value: unknown): string {
   if (value === undefined || value === null || value === '') return '—';
   if (field.type === 'currency' || field.type === 'monetary') {
     const num = Number(value);
@@ -149,6 +153,7 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
   onRunAction,
   initialRecordId = null,
   onConsumeInitialRecordId,
+  onRecordSelectionChange,
   onOpenRelation,
   onNavigateSmartButton,
   onUploadAttachment,
@@ -173,6 +178,7 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
     metadata.view.kanbanGroupBy ?? '',
   );
   const [createOpen, setCreateOpen] = useState(false);
+  const [dockOpen, setDockOpen] = useState(false);
 
   // Sorting state
   const [internalSortCol, setInternalSortCol] = useState<string>('');
@@ -419,6 +425,8 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
 
   const openRecordForm = async (id: string | null) => {
     setSelectedRecordId(id);
+    setDockOpen(id !== null);
+    onRecordSelectionChange?.(id);
     if (!id) {
       setDetailData({
         record: {},
@@ -458,6 +466,14 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
     if (initialRecordId) {
       void openRecordForm(initialRecordId);
       onConsumeInitialRecordId?.();
+    }
+  }, [initialRecordId]);
+
+  useEffect(() => {
+    if (!initialRecordId && selectedRecordId) {
+      setSelectedRecordId(null);
+      onRecordSelectionChange?.(null);
+      setViewMode((mode) => (mode === 'form' ? 'list' : mode));
     }
   }, [initialRecordId]);
 
@@ -1115,189 +1131,44 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
           </div>
         </div>
       ) : (
-        /* Metadata-Driven Data Table (List Mode with Optional GroupBy Buckets) */
-        <div className="rounded-lg border border-slate-800/95 bg-[#0D1019] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-800 bg-[#0A0D16] text-[10.5px] leading-tight font-mono text-slate-400">
-                  {listFields.map((f, idx) => {
-                    const isSorted = effectiveSortCol === f.name;
-                    return (
-                      <th
-                        key={f.name}
-                        onClick={() => handleHeaderSort(f.name)}
-                        className={`py-2 font-semibold cursor-pointer select-none transition-colors hover:text-white ${
-                          idx === 0 ? 'pl-3 pr-2' : 'px-2'
-                        } ${isSorted ? 'text-[#D4FF00]' : ''}`}
-                      >
-                        <div className="inline-flex items-center gap-1">
-                          <span>{f.label}</span>
-                          {isSorted ? (
-                            <span className="text-xs font-bold text-[#D4FF00]">
-                              {effectiveSortDir === 'asc' ? '▲' : '▼'}
-                            </span>
-                          ) : (
-                            <span className="text-[9px] text-slate-600 opacity-0 hover:opacity-100">
-                              ↕
-                            </span>
-                          )}
-                        </div>
-                      </th>
-                    );
-                  })}
-                  {rowActions.length > 0 && (
-                    <th className="pl-2 pr-3 py-2 font-semibold text-right whitespace-nowrap">
-                      Actions
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/80 text-[11.5px]">
-                {(groupedListBuckets ?? [['__all__', { label: '', rows: filteredRecords, sum: 0 }]]).map(
-                  ([bucketKey, bucket]) => (
-                    <React.Fragment key={bucketKey}>
-                      {groupedListBuckets && (
-                        <tr className="bg-[#111626] border-y border-slate-700/80">
-                          <td
-                            colSpan={listFields.length + (rowActions.length > 0 ? 1 : 0)}
-                            className="px-3 py-1.5 font-mono text-[11px] text-[#D4FF00] font-semibold"
-                          >
-                            <div className="flex items-center justify-between gap-3">
-                              <span>
-                                {bucket.label} ({bucket.rows.length})
-                              </span>
-                              {primaryMonetaryField && (
-                                <span className="text-cyan-300 tabular-nums whitespace-nowrap">
-                                  Total: ${bucket.sum.toLocaleString('en-US')}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                      {bucket.rows.map((rec) => {
-                        const recId = String(rec.id);
-                        return (
-                          <tr
-                            key={recId}
-                            onClick={() => void openRecordForm(recId)}
-                            className="hover:bg-slate-800/35 cursor-pointer transition-colors"
-                          >
-                            {listFields.map((f, idx) => {
-                              const raw = rec[f.name];
-                              const formatted = formatFieldValue(f, raw);
-                              const isNumeric =
-                                f.type === 'number' ||
-                                f.type === 'currency' ||
-                                f.type === 'monetary' ||
-                                f.type === 'percentage';
-                              return (
-                                <td
-                                  key={f.name}
-                                  className={`py-2.5 align-middle ${
-                                    idx === 0 ? 'pl-3 pr-2' : 'px-2'
-                                  } ${
-                                    idx === 0
-                                      ? 'font-semibold text-slate-100 whitespace-nowrap'
-                                      : isNumeric
-                                      ? 'font-mono text-slate-200 tabular-nums whitespace-nowrap'
-                                      : f.type === 'status'
-                                      ? `font-mono font-semibold whitespace-nowrap ${getStatusTextColor(formatted)}`
-                                      : 'text-slate-300'
-                                  }`}
-                                >
-                                  {f.type === 'percentage' ? (
-                                    <div className="flex items-center gap-1.5 min-w-[92px]">
-                                      <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                                        <div
-                                          className="h-full bg-gradient-to-r from-[#D4FF00] to-cyan-400"
-                                          style={{
-                                            width: `${Math.min(100, Math.max(4, Number(raw) || 0))}%`,
-                                          }}
-                                        />
-                                      </div>
-                                      <span className="w-7 text-right">{formatted}</span>
-                                    </div>
-                                  ) : f.type === 'many2one' ? (
-                                    raw ? (
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          if (f.relation && onOpenRelation) {
-                                            onOpenRelation(f.relation, String(raw));
-                                          } else {
-                                            void openRecordForm(recId);
-                                          }
-                                        }}
-                                        className="inline-flex items-center gap-1 text-cyan-300 hover:text-[#D4FF00] font-medium underline decoration-cyan-500/40 underline-offset-2 text-left max-w-[130px]"
-                                        title={resolveOptionLabel(f.name, raw)}
-                                      >
-                                        <span className="truncate">{resolveOptionLabel(f.name, raw)}</span>
-                                        <ArrowUpRight className="w-3 h-3 shrink-0" />
-                                      </button>
-                                    ) : (
-                                      <span className="text-slate-500">—</span>
-                                    )
-                                  ) : f.type === 'many2many' ? (
-                                    Array.isArray(raw) && raw.length > 0 ? (
-                                      <div className="flex flex-wrap gap-1 max-w-[140px]">
-                                        {raw.slice(0, 2).map((tag) => (
-                                          <span
-                                            key={String(tag)}
-                                            className="px-1.5 py-0.5 rounded bg-[#151B2B] border border-slate-700 text-[10px] font-mono text-slate-200 whitespace-nowrap"
-                                          >
-                                            {resolveOptionLabel(f.name, tag)}
-                                          </span>
-                                        ))}
-                                        {raw.length > 2 && (
-                                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-400">
-                                            +{raw.length - 2}
-                                          </span>
-                                        )}
-                                      </div>
-                                    ) : (
-                                      <span className="text-slate-500">—</span>
-                                    )
-                                  ) : (
-                                    formatted
-                                  )}
-                                </td>
-                              );
-                            })}
-                            {rowActions.length > 0 && (
-                              <td
-                                className="pl-2 pr-3 py-2.5 text-right whitespace-nowrap align-middle"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <div className="inline-flex items-center gap-1">
-                                  {rowActions.map((act) => (
-                                    <button
-                                      key={act.name}
-                                      type="button"
-                                      disabled={!permissions.write || busyKey === `${act.name}-${recId}`}
-                                      onClick={() => triggerRowAction(act, recId)}
-                                      className="inline-flex items-center gap-1 px-2 py-1 rounded border border-cyan-400/50 bg-cyan-500/10 hover:bg-cyan-500/20 disabled:opacity-40 text-cyan-200 text-[10.5px] font-semibold transition-colors whitespace-nowrap"
-                                    >
-                                      <Play className="w-2.5 h-2.5 shrink-0" />
-                                      <span>{act.label}</span>
-                                    </button>
-                                  ))}
-                                </div>
-                              </td>
-                            )}
-                          </tr>
-                        );
-                      })}
-                    </React.Fragment>
-                  ),
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <MetadataListView
+          metadata={metadata}
+          records={filteredRecords}
+          relations={relations}
+          permissions={permissions}
+          relationLabelMap={relationLabelMap}
+          sortColumn={sortColumnProp}
+          sortDirection={sortDirectionProp}
+          onSortChange={onSortChange}
+          onOpenRecord={(recordId) => void openRecordForm(recordId)}
+          onRunAction={onRunAction}
+          onOpenRelation={onOpenRelation}
+        />
       )}
+
+      {/* Context Dock Inspector: selection-driven, closed by default */}
+      <ContextDock
+        isOpen={dockOpen}
+        onClose={() => setDockOpen(false)}
+        onToggle={() => setDockOpen(!dockOpen)}
+        context={
+          selectedRecordId
+            ? {
+                model: metadata.model,
+                recordId: selectedRecordId,
+                record:
+                  detailData?.record ??
+                  records.find((r) => String(r.id) === selectedRecordId) ??
+                  null,
+                permissions,
+                relations,
+                chatter: detailData?.chatter,
+                smartButtons: detailData?.smartButtons,
+                attachments: detailData?.attachments,
+              }
+            : null
+        }
+      />
 
       {/* Quick Create Modal (when using modal quick-create path) */}
       <MetadataFormModal

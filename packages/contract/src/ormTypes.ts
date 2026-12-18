@@ -261,6 +261,7 @@ export interface WebSearchReadRequest {
   offset?: number;
   groupBy?: string;
   includeArchived?: boolean;
+  workspaceId?: string;
 }
 
 export interface WebSearchReadResponse {
@@ -305,6 +306,7 @@ export interface ReadGroupRequest {
   groupBy: string[];
   measures: string[];
   includeArchived?: boolean;
+  workspaceId?: string;
 }
 
 export interface ReadGroupCell {

@@ -8,6 +8,7 @@ import {
 import {
   ActivityEventRecord,
   ActivityEventSchema,
+  CanvasGraphSchema,
   DecisionAuditRecord,
   DecisionAuditSchema,
   DEFAULT_COMPANY_ID,
@@ -96,6 +97,9 @@ const ALL_OPERATIONAL_MODELS = [
   'intelligence.agent',
   'observability.health',
   'engineering.job',
+  'strategy.competitor',
+  'strategy.signal',
+  'strategy.opportunity',
 ];
 
 export const observabilityModel = defineModel({
@@ -190,6 +194,42 @@ export const observabilityModel = defineModel({
 
 export const HealthSubsystemSchema = compileEntitySchema(observabilityModel);
 
+/**
+ * Canvas graphs (workflow, agent, ontology, architecture) persisted as JSON
+ * through the normal ORM write path so every edit lands in the audit trail.
+ */
+export const canvasGraphModel = defineModel({
+  model: 'canvas.graph',
+  addonName: 'addon-base',
+  tableName: 'craft_canvas_graph',
+  entityName: 'CanvasGraph',
+  navId: 'canvas',
+  title: 'Canvas Graphs',
+  singularTitle: 'Canvas Graph',
+  subtitle: 'Visual orchestration graphs persisted through the audited ORM path',
+  layer: 'intelligence',
+  accent: 'cyan',
+  icon: 'network',
+  hasThread: false,
+  supportsArchive: false,
+  fields: {
+    kind: fields.char('Graph Kind', { required: true }),
+    title: fields.char('Title', { required: true }),
+    nodesJson: fields.json('Nodes', { required: true }),
+    edgesJson: fields.json('Edges', { required: true }),
+    updatedAt: fields.char('Updated At'),
+  },
+  view: {
+    defaultMode: 'list',
+    supportedModes: ['list', 'schema'],
+    searchFields: ['title', 'kind'],
+    emptyTitle: 'No canvas graphs',
+    emptyDescription: 'Graphs are created when a canvas layout is first saved.',
+  },
+});
+
+export const CanvasGraphModelSchema = compileEntitySchema(canvasGraphModel);
+
 export const addonBase: AddonModule = {
   manifest: {
     name: 'addon-base',
@@ -200,11 +240,12 @@ export const addonBase: AddonModule = {
       'Odoo-parity ORM kernel addon providing CraftEnv, ir.* meta-models, RBAC (res.users/groups/ir.rule), field-level audit diffs, and mail.thread Chatter.',
     depends: [],
     autoInstall: true,
-    models: ['observability.health'],
+    models: ['observability.health', 'canvas.graph'],
   },
   entities: [
     OrganizationSchema,
     WorkspaceSchema,
+    CanvasGraphSchema,
     ActivityEventSchema,
     NotificationSchema,
     DecisionAuditSchema,
@@ -225,7 +266,7 @@ export const addonBase: AddonModule = {
     MailTrackingValueSchema,
     MailActivitySchema,
   ],
-  models: [observabilityModel],
+  models: [observabilityModel, canvasGraphModel],
   navigation: [
     { id: 'command-center', label: 'Command Center', icon: 'home', order: 1, addonName: 'addon-base' },
     { id: 'observability', label: 'Observability', icon: 'gauge', order: 9, addonName: 'addon-base' },

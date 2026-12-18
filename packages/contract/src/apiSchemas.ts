@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { DomainIdSchema, ScriptureSourceSchema } from './corpus';
+import { NAV_SECTION_IDS } from './types';
+import type { DomainNode } from './ormTypes';
 
 export const CRAFT_OS_VERSION = '2.0.0';
 
@@ -17,6 +19,31 @@ export const WorkspaceCreateInputSchema = z.object({
     .default('product'),
 });
 export type WorkspaceCreateInput = z.infer<typeof WorkspaceCreateInputSchema>;
+
+export const WorkspaceUpdateInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(60).optional(),
+    icon: z
+      .enum(['company', 'engineering', 'product', 'operations', 'growth', 'finance'])
+      .optional(),
+    defaultNavId: z.enum(NAV_SECTION_IDS).optional(),
+    modelScopes: z
+      .record(z.string().min(1).max(80), z.array(z.unknown()).max(50))
+      .optional()
+      .transform((value) => value as Record<string, DomainNode[]> | undefined),
+    pinnedRecordIds: z.array(z.string().min(1).max(80)).max(100).optional(),
+    layoutPrefs: z
+      .object({
+        density: z.enum(['compact', 'comfortable', 'spacious']).optional(),
+        dockWidth: z.number().int().min(240).max(720).optional(),
+        listColumns: z.array(z.string().min(1).max(80)).max(40).optional(),
+      })
+      .optional(),
+  })
+  .refine((input) => Object.keys(input).length > 0, {
+    message: 'At least one workspace field must be provided.',
+  });
+export type WorkspaceUpdateInput = z.infer<typeof WorkspaceUpdateInputSchema>;
 
 export const ModelActionInputSchema = z.object({
   payload: z.record(z.string(), z.unknown()).optional().default({}),
@@ -105,6 +132,7 @@ export const WebSearchReadInputSchema = z.object({
   offset: z.number().int().min(0).max(5000).optional().default(0),
   groupBy: SafeIdentifierSchema.optional(),
   includeArchived: z.boolean().optional().default(false),
+  workspaceId: SafeIdentifierSchema.optional(),
 });
 
 export const WebSaveInputSchema = z.object({
@@ -125,6 +153,7 @@ export const ReadGroupInputSchema = z.object({
   groupBy: z.array(SafeIdentifierSchema).min(1).max(3),
   measures: z.array(SafeIdentifierSchema).min(1).max(5),
   includeArchived: z.boolean().optional().default(false),
+  workspaceId: SafeIdentifierSchema.optional(),
 });
 
 export const UnlinkInputSchema = z.object({

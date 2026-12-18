@@ -19,6 +19,12 @@ export const CANONICAL_TEST_FILES = [
   'apps/api/src/services/corpusRuntimeGate.test.ts',
   'apps/api/src/router.test.ts',
   'tools/lib/governanceEngine.test.ts',
+  'tools/lib/tokenLint.test.ts',
+  'packages/ui/src/foundation/keyboard.test.ts',
+  'apps/ops/src/routing/urlState.test.ts',
+  'apps/ops/src/registry/destinations.test.ts',
+  'apps/ops/src/surfaces/CommandDeck/priorityRanking.test.ts',
+  'packages/ui/src/inspector/InspectorRegistry.test.ts',
 ] as const;
 
 export function runCommandCheck(

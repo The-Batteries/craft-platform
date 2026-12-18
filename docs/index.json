@@ -1,14 +1,14 @@
 {
   "$schema": "../schemas/docs-index.schema.json",
   "schemaVersion": "1.0.0",
-  "generatedAt": "2026-12-18T04:27:42Z",
-  "totalDocs": 29,
+  "generatedAt": "2026-12-18T17:03:05Z",
+  "totalDocs": 35,
   "categories": {
     "agent-rule": 6,
     "agent-skill": 5,
     "agent-const": 1,
-    "guide": 6,
-    "adr": 10,
+    "guide": 11,
+    "adr": 11,
     "architecture": 1
   },
   "entries": [
@@ -24,8 +24,8 @@
         "Adding New Shared Capabilities"
       ],
       "wordCount": 194,
-      "sha256": "964c88f62626582c3e6a8e5551d2e53041dddf9d26cfd4b8d260f0fe2a4acfe7",
-      "updatedAt": "2026-12-18T02:45:40Z"
+      "sha256": "271e96c85b362c508a05ec2f89579143f65c75ae388feff8b8ea79d54950ab9d",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "agents-rules-02-addon-and-mikroorm",
@@ -38,8 +38,8 @@
         "MikroORM v7 & Documentation Standards"
       ],
       "wordCount": 216,
-      "sha256": "831602c39163fc84a8d399229e62cdc4815b98367f9215fcc605488e93150621",
-      "updatedAt": "2026-12-18T02:45:41Z"
+      "sha256": "a0e6f5465542daf2809c17a092fecef4b31a7523d4662476d63c92bc41b2d468",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "agents-rules-03-plan-task-protocol",
@@ -52,8 +52,8 @@
         "Mandatory Integrity Invariants"
       ],
       "wordCount": 143,
-      "sha256": "5e36318427097c77e100945a9413ffce310bdc720a95b56ea10dfb6c3863a83c",
-      "updatedAt": "2026-12-17T22:51:02Z"
+      "sha256": "5860311676f262408b3c70fd924edb04883d0364b5f35230ab196327e1e1acf7",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "agents-rules-04-security-and-gates",
@@ -66,8 +66,8 @@
         "Two-Tier Gate Architecture"
       ],
       "wordCount": 169,
-      "sha256": "f2c8c882f51b4ab915be84d441bcdc6f273b2bc0375621cc5ae05603c25d1fa5",
-      "updatedAt": "2026-12-17T22:51:05Z"
+      "sha256": "2e0056ae44f696e89b9a41cd6c8af2e15cfeb179e481f7327357ecba43207601",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "agents-rules-05-strategic-intelligence-and-planning",
@@ -80,8 +80,8 @@
         "Mandatory 8-Stage Strategic Cycle"
       ],
       "wordCount": 404,
-      "sha256": "4f6c7ca2d72b08707a46fb32c5aecc401bdd26ca4c6a8f9d5ab7cb7b6f5bd56a",
-      "updatedAt": "2026-12-17T23:13:37Z"
+      "sha256": "372c5b199c882bcfbbd2448a0b8d00d3740f0ee0ba14089e60ecd4655dc13683",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "agents-rules-06-divine-corpus-and-scoring-matrix",
@@ -96,8 +96,8 @@
         "4. Non-Bypass Enforcement"
       ],
       "wordCount": 426,
-      "sha256": "61e766484300a47c6ba56ee4d9e4cb112c01e31aa1a424f785c303ae5c20e3cc",
-      "updatedAt": "2026-12-17T23:31:44Z"
+      "sha256": "dd43ae9f2fa73dbe80babaf3d7e9c943f452ab74cb03280e7f1731140c2033a0",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "agents-skills-corpus-grounded-scoring-skill",
@@ -109,8 +109,8 @@
         "Step-by-Step Procedure"
       ],
       "wordCount": 218,
-      "sha256": "19076d4be0fa11f490cac1ef57bd2801c756804d6506d3c4e33e421f8e9a88f5",
-      "updatedAt": "2026-12-17T23:31:51Z"
+      "sha256": "ddca1434f4c38dbf8b225f28bad4718328d9c4b6d4d79fa822e07b535496c936",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "agents-skills-create-addon-skill",
@@ -122,8 +122,8 @@
         "Steps"
       ],
       "wordCount": 95,
-      "sha256": "26716cb94788dfd39339331590ac0ad8bcb042e68b145030bc0752c3c19b2994",
-      "updatedAt": "2026-12-17T22:51:06Z"
+      "sha256": "c0b860b1c39e514881b635a56a2505f419adcf6f393b759d91311d6675cc6af4",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "agents-skills-run-enterprise-gates-skill",
@@ -136,8 +136,8 @@
         "Failure Handling"
       ],
       "wordCount": 81,
-      "sha256": "57e6c0ba0f772f3d6bac111cbf950355aeeb80a3c3e27d0a9db84afa7b388917",
-      "updatedAt": "2026-12-17T22:51:11Z"
+      "sha256": "5e181db1d263bd1e1cd3f907ad755edbd0de4b5368c9dfa45a371803e1d0c142",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "agents-skills-strategic-audit-and-planning-skill",
@@ -149,8 +149,8 @@
         "Step-by-Step Execution"
       ],
       "wordCount": 250,
-      "sha256": "a26f72bfa222e5ec35a119be28b760190aabf546c3cd4f1df40d1d5f865d83c2",
-      "updatedAt": "2026-12-17T23:13:41Z"
+      "sha256": "f9ed4fbc5a48948bd1e26f367bc0fbb53ad20b4ea97ddd41023509c0b7e1c755",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "agents-skills-write-adr-skill",
@@ -162,8 +162,8 @@
         "Steps"
       ],
       "wordCount": 80,
-      "sha256": "5f71c5da27a5b89a3fcf18cd6e9c0f91a5876f7904dc16bf8bcea124d3609d4a",
-      "updatedAt": "2026-12-17T22:51:08Z"
+      "sha256": "acce68c53acb1964066dc2001d25b906f62ee796d564693bbca9f9e1ff316e99",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "agents",
@@ -178,8 +178,8 @@
         "4. Autonomous Delivery Protocol (Plan ↔ Task ↔ Corpus ↔ Gate)"
       ],
       "wordCount": 487,
-      "sha256": "e292e0ee5c8033dcedecb3b2aaf11c3a74532f4fc67e06602db3fe66de3e25a1",
-      "updatedAt": "2026-12-17T23:32:08Z"
+      "sha256": "74be094bb9d0de2ea5c88a0afe62d92190da97d728f9b0f891390c05051e5adc",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-addon-authoring",
@@ -195,8 +195,8 @@
         "References"
       ],
       "wordCount": 480,
-      "sha256": "7db7c9bb30ba395c1f7f19c9fa6e35c6576cd1055b43ba1976995675b0c5c774",
-      "updatedAt": "2026-12-18T02:45:38Z"
+      "sha256": "cae5d3e3a1dbc1fe015d6ffbf7895ccad77ad19d4c5061473e0e4ef0d75c82f9",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-adr-0001-monorepo-workspace-architecture",
@@ -211,8 +211,8 @@
         "References"
       ],
       "wordCount": 257,
-      "sha256": "32a30ef36f02840a29938bd005b5abb4d51d11f80f62463c6650112a1efd41bd",
-      "updatedAt": "2026-12-18T02:45:00Z"
+      "sha256": "b930d508be19db39a22cd40cbdd663ac5dc1db5c9627a78f02ea0808c270bf7c",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-adr-0002-odoo-style-addon-kernel-mikroorm",
@@ -227,8 +227,8 @@
         "References"
       ],
       "wordCount": 239,
-      "sha256": "0fea58e931663220a71a1fbb0ca23028a496245c1160ebb85695a52f94034a31",
-      "updatedAt": "2026-12-18T02:45:01Z"
+      "sha256": "4d13d54829066b89a5cfceb2181b934d204c78423547f13dcab3cb9af6c8c95f",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-adr-0003-metadata-driven-ui-engine",
@@ -243,8 +243,8 @@
         "References"
       ],
       "wordCount": 224,
-      "sha256": "815e4353ade2bba68300f2ed437a73ea265243f9a163cdb0b12949a6d1b877d0",
-      "updatedAt": "2026-12-18T02:45:02Z"
+      "sha256": "72de4f6bd9d86bb53ddd0ef35e4630e7c332943c610ac4ce3a1d266119f18443",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-adr-0004-design-tokens-and-centralized-ui",
@@ -259,8 +259,8 @@
         "References"
       ],
       "wordCount": 181,
-      "sha256": "155d3b7df0ee5090a3347da7a97dffe285c5657d6a6f71998bf7dfe2d8d57295",
-      "updatedAt": "2026-12-18T02:45:04Z"
+      "sha256": "ef29afbbb262d71855e205e12035883e79446c4c0cf225a6163654c3766e0260",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-adr-0005-enterprise-governance-and-autonomous-gates",
@@ -275,8 +275,8 @@
         "References"
       ],
       "wordCount": 274,
-      "sha256": "700d9e3cb0e76a15e21d2a854f1d0ee595c2c2164430e3d28eb6a90edec93588",
-      "updatedAt": "2026-12-18T02:45:06Z"
+      "sha256": "eff93da25eddb1c05f8b40dc9bdf46937ea996578b268069ab4686adb70dc23b",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-adr-adr-0006-divine-ontology-corpus-and-scoring-matrix",
@@ -291,8 +291,8 @@
         "References"
       ],
       "wordCount": 298,
-      "sha256": "d8218c4e65526d9392d389b44057c7e545da9ff551193365906eef8e3964c9a2",
-      "updatedAt": "2026-12-18T02:45:08Z"
+      "sha256": "3c5288f526592dd699899c3b43ba0a9954d873b2af6ae3b2b7a654b0ecbc1876",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-adr-adr-0007-odoo-parity-orm-addon-metadata-audit-engine",
@@ -313,8 +313,8 @@
         "5. Consequences"
       ],
       "wordCount": 1661,
-      "sha256": "0cf2af1b5b55c9be671fd966311bb20815dde7224f7279a6f0ca172aabd24212",
-      "updatedAt": "2026-12-18T02:45:09Z"
+      "sha256": "bacce150f1855ad461eb823bb892b0a59a947fa0194d5958dcd506d38f1b6aef",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-adr-adr-0008-dedicated-orm-engine-package",
@@ -329,8 +329,8 @@
         "References"
       ],
       "wordCount": 457,
-      "sha256": "23a3dff6231c99dc499b6a9f0bb3eca36dc4350c6a9aee30ef0b9cb7784a5879",
-      "updatedAt": "2026-12-18T02:45:25Z"
+      "sha256": "61479249c656fa7da268c70c0f70456034d907c95b3a48e623fd8e2fdceb2301",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-adr-adr-0009-machine-auditable-docs-and-adr-schemas",
@@ -345,8 +345,8 @@
         "References"
       ],
       "wordCount": 399,
-      "sha256": "55c438614eab25731fec4795be691ac70825c766005825ddd66bad3319935745",
-      "updatedAt": "2026-12-18T02:47:12Z"
+      "sha256": "d44658e71b39a9f40367e1ccd7386f46ae19eaf2ce2ce3d022bfe104e752a2d2",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-adr-adr-0010-unified-client-sdk-pure-orm-and-hardened-sessions",
@@ -361,8 +361,24 @@
         "References"
       ],
       "wordCount": 496,
-      "sha256": "984efe8b75fa7974fe27a584536ccf3345bfc6ceaf434b34e18d517928523d02",
-      "updatedAt": "2026-12-18T04:21:48Z"
+      "sha256": "fc3385eb924a9b5f4a6361a1963f01b41db34c3d6b9206c1b8c4d28efdb1e04e",
+      "updatedAt": "2026-12-18T06:22:45Z"
+    },
+    {
+      "id": "docs-adr-adr-0011-five-surface-living-workspace-experience",
+      "path": "docs/adr/ADR-0011-five-surface-living-workspace-experience.md",
+      "title": "ADR-0011: Five-Surface Living Workspace Experience",
+      "category": "adr",
+      "summary": "The CRAFT Operations Console works, but its source-level audit found that it still behaves like a conventional administration dashboard. `activeWorkspaceId` is stored and highlight",
+      "headings": [
+        "Context",
+        "Decision",
+        "Consequences",
+        "References"
+      ],
+      "wordCount": 731,
+      "sha256": "e6ce2b89f040a6c59b5ac44816fbe7e6d264761a915bba956967957133eedac9",
+      "updatedAt": "2026-12-18T07:05:56Z"
     },
     {
       "id": "docs-architecture",
@@ -377,8 +393,8 @@
         "Related Documents"
       ],
       "wordCount": 565,
-      "sha256": "58d2686c0fbbd8d0a20ae511228836febc8a7d2f3792072fbd7f5dd17a1e7788",
-      "updatedAt": "2026-12-18T02:45:36Z"
+      "sha256": "8f65220d41bfa724a38e256ef5799554c4af1400dadebe345df39f77ef1be051",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-competitive-and-opportunity-radar",
@@ -393,8 +409,8 @@
         "3. Execution Plan (`PLAN-2026-004` ↔ `TASK-2026-009..011`)"
       ],
       "wordCount": 559,
-      "sha256": "9945fee9e3728b0392b7d56efd6f738ff4375e5f0d89e43c8e928e68d7e4082a",
-      "updatedAt": "2026-12-18T02:45:54Z"
+      "sha256": "eb7b2410bc9a390a9bb8ac3185ca5f43ef9cfe2e840a2956d5854c8b070e702c",
+      "updatedAt": "2026-12-18T17:02:58Z"
     },
     {
       "id": "docs-divine-corpus-ontology",
@@ -409,8 +425,8 @@
         "3. Live API & Console Integration"
       ],
       "wordCount": 451,
-      "sha256": "0dcc1d0b8840ba6f94cd3dcee6f2be107432d1e21f5c6d21cd59c555cef7d2b8",
-      "updatedAt": "2026-12-18T02:45:52Z"
+      "sha256": "7216bee643b32b1de634ef005f50b74d523cf5d6ccd22aff089fe2c8a145019f",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-enterprise-audit-and-roadmap",
@@ -431,8 +447,8 @@
         "4. Next-Phase Roadmap (`PLAN-2026-003` — Target `v1.0.0`)"
       ],
       "wordCount": 889,
-      "sha256": "92cd3f2373a4619dbd0e3b8ef11fe7e0f633632fcb6162225e453697a0ad1155",
-      "updatedAt": "2026-12-18T02:45:53Z"
+      "sha256": "7af578b366106627674168b8bd8b6fe025c89a683e6a2a52f5ff15a3282bdfe9",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-metadata-ui-dsl",
@@ -448,8 +464,8 @@
         "Related Documents"
       ],
       "wordCount": 362,
-      "sha256": "a7586e05c876edb4e71f6d5465a4540b9b9e821f342b05bac261d46ee95355b3",
-      "updatedAt": "2026-12-18T02:47:12Z"
+      "sha256": "a499960665746244a8f98a9954066db4a1b1d7c4a5b0ddc6f87102627d3b0791",
+      "updatedAt": "2026-12-18T06:22:45Z"
     },
     {
       "id": "docs-odoo-architecture-parity-audit",
@@ -470,8 +486,118 @@
         "4. Locked Execution Blueprint (`PLAN-2026-006`)"
       ],
       "wordCount": 1695,
-      "sha256": "cd828d14f02cfc43c9f5d7a96fda3bf791eb0a0677e2668c5ae51d153b02a112",
-      "updatedAt": "2026-12-18T02:45:55Z"
+      "sha256": "6bebd7fa2d1432f073ccfc6b450774623df88db4176d416a4e485fbef7cc00c2",
+      "updatedAt": "2026-12-18T06:22:45Z"
+    },
+    {
+      "id": "docs-ui-craft-experience-architecture",
+      "path": "docs/ui/CRAFT_EXPERIENCE_ARCHITECTURE.md",
+      "title": "CRAFT Living Workspace Experience Architecture",
+      "category": "guide",
+      "summary": "This document defines how CRAFT becomes a Living Workspace OS: one coherent product with five distinct surfaces, a single navigation model, explicit context, and an interaction phi",
+      "headings": [
+        "1. Decision Summary",
+        "2. Evidence Base and What Changes",
+        "3. Design Principles",
+        "4. The Five Surfaces",
+        "01 - Command Deck",
+        "02 - Workbench",
+        "03 - Canvas",
+        "04 - Observatory",
+        "05 - Studio",
+        "5. Cross-Surface Object Model"
+      ],
+      "wordCount": 4241,
+      "sha256": "1f1f529bfc40825a1fbc3dc4feaa3c601927b25f3f1afcc0aa4f94a546440824",
+      "updatedAt": "2026-12-18T06:57:58Z"
+    },
+    {
+      "id": "docs-ui-craft-implementation-roadmap",
+      "path": "docs/ui/CRAFT_IMPLEMENTATION_ROADMAP.md",
+      "title": "CRAFT Living Workspace Implementation Roadmap",
+      "category": "guide",
+      "summary": "This roadmap turns the Living Workspace architecture into incremental, reversible milestones that preserve every existing metadata, addon, ORM, and SDK behavior. It is design-phase",
+      "headings": [
+        "1. Sequencing Principles",
+        "2. Dependency Graph",
+        "3. Milestones",
+        "M0 - Foundations: tokens, primitives, and quality harness",
+        "M1 - Navigation and context: one registry, real workspaces, URL state",
+        "M2 - Command Deck",
+        "M3 - Workbench and Context Dock",
+        "M4 - Observatory",
+        "M5 - Canvas",
+        "M6 - Studio (feature-gated)"
+      ],
+      "wordCount": 1607,
+      "sha256": "45148f1b8268df8625ad59c9c8bfa8c6458836ccb04d0ebe5a9a559d041a6a26",
+      "updatedAt": "2026-12-18T07:18:31Z"
+    },
+    {
+      "id": "docs-ui-craft-ui-technology-decision",
+      "path": "docs/ui/CRAFT_UI_TECHNOLOGY_DECISION.md",
+      "title": "CRAFT Living Workspace UI Technology Decision",
+      "category": "guide",
+      "summary": "This document evaluates UI technology candidates against the actual CRAFT stack and selects one recommended stack for the Living Workspace initiative. No dependency is installed in",
+      "headings": [
+        "1. Evaluation Baseline",
+        "2. Category Discipline",
+        "3. Scoring Method",
+        "4. Verified Registry Snapshot",
+        "5. Scored Decision Matrix",
+        "5.1 Headless primitives",
+        "5.2 Animation runtime",
+        "5.3 Virtualization",
+        "5.4 Graph and workflow editing",
+        "5.5 2D rendering"
+      ],
+      "wordCount": 4484,
+      "sha256": "ef1b5a184b82c0037620c631ff323b965c6790124f17be14d99530ea30c4e92a",
+      "updatedAt": "2026-12-18T07:16:47Z"
+    },
+    {
+      "id": "docs-ui-craft-ui-ux-audit",
+      "path": "docs/ui/CRAFT_UI_UX_AUDIT.md",
+      "title": "CRAFT Living Workspace UI/UX Source-Level Audit",
+      "category": "guide",
+      "summary": "This audit inspects the current `main` checkout of `craft-platform` (commit `61128ca`, working tree containing only a modified `bun.lock`) against the requirement to evolve the Ope",
+      "headings": [
+        "1. Method and Verified Baseline",
+        "2. Workspace Inventory",
+        "3. Source-to-Feature Traceability Matrix",
+        "4. Critical Findings (Prioritized)",
+        "F-01 (P0) Workspace selection is cosmetic, not functional",
+        "F-02 (P0) No addressable location model",
+        "F-03 (P1) Navigation is duplicated across four regions",
+        "F-04 (P1) Two competing home experiences",
+        "F-05 (P1) The Command Center is a decorative hero plus KPI dashboard",
+        "F-06 (P1) Persistent right rail competes with the primary task"
+      ],
+      "wordCount": 2713,
+      "sha256": "e8e4e2ccd18e1a413ea7a52cbd0c05bc934867c7363020eb5a761433d2a3e86c",
+      "updatedAt": "2026-12-18T06:56:28Z"
+    },
+    {
+      "id": "docs-ui-craft-visual-dna",
+      "path": "docs/ui/CRAFT_VISUAL_DNA.md",
+      "title": "CRAFT Living Workspace Visual DNA",
+      "category": "guide",
+      "summary": "The visual language is Industrial Editorial x Experimental Computing x Anime/Cartoon Character Presence: precise, technical, slightly playful, and unmistakably CRAFT. It must never",
+      "headings": [
+        "1. Design Stance",
+        "2. Typography System",
+        "3. Color Semantics",
+        "3.1 Foundations (from existing tokens, refined)",
+        "3.2 Accents (each has exactly one job)",
+        "4. Grid, Spacing, and Density",
+        "5. Geometry and Corner Language",
+        "6. Surface Hierarchy and Lighting",
+        "7. Motion Principles",
+        "8. Iconography"
+      ],
+      "wordCount": 2083,
+      "sha256": "fb8973e92df8d568354735f997c095d3b4857c908245278b783a9fffe4610f88",
+      "updatedAt": "2026-12-18T06:58:45Z"
     }
   ]
 }

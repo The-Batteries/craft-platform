@@ -29,6 +29,7 @@ import {
   DIVINE_ONTOLOGY_NODES,
   verifyCorpusAndPlanTaskCompliance,
 } from '@craft/divine-corpus';
+import { lintColorTokens } from './tokenLint';
 
 export function resolveConfinedPath(rootDir: string, relativePath: string): string {
   const base = path.resolve(rootDir);
@@ -937,6 +938,23 @@ export function runFastGovernanceGate(
       detail: res.valid
         ? `${res.adrsPassed}/${res.adrsChecked} ADRs & ${res.docsPassed}/${res.docsChecked} Docs verified (${res.complianceRate}% schema, links, QUR/ONT & PLAN parity).`
         : res.errors.slice(0, 4).join(' | '),
+    });
+  }
+
+  // 4c. Design Token Discipline (ratchet against measured color debt)
+  {
+    const t0 = Date.now();
+    const res = lintColorTokens(rootDir);
+    checks.push({
+      id: 'design-token-discipline',
+      name: 'Design Token Discipline (Color Ratchet)',
+      category: 'governance',
+      status: res.passed ? 'pass' : 'fail',
+      blocking: true,
+      durationMs: Date.now() - t0,
+      detail: res.passed
+        ? `${res.hexLiterals}/${res.baseline.hexLiterals} hex literals and ${res.arbitraryColorUtilities}/${res.baseline.arbitraryColorUtilities} arbitrary color utilities (no regression).`
+        : res.violations.join(' | '),
     });
   }
 

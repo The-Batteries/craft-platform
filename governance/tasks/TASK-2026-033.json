@@ -1,0 +1,44 @@
+{
+  "$schema": "../../schemas/task.schema.json",
+  "schemaVersion": "1.0.0",
+  "id": "TASK-2026-033",
+  "planId": "PLAN-2026-010",
+  "title": "Implement URL State Router and Functional Workspace Context",
+  "description": "Add a history-based URL state layer for surface, module, record, view, workspace, and dock; build the single destination registry; thread workspaceId through SDK list requests; and remove duplicate navigation and the competing home views.",
+  "addonScope": "apps/ops",
+  "ownerAgent": "Frontend Architecture Agent",
+  "priority": "P0",
+  "status": "done",
+  "createdAt": "2026-12-18T07:08:00Z",
+  "updatedAt": "2026-12-18T15:35:00Z",
+  "completedAt": "2026-12-18T15:35:00Z",
+  "gateEvidence": [
+    {
+      "gate": "local",
+      "passed": true,
+      "verifiedAt": "2026-12-18T14:56:13Z"
+    }
+  ],
+  "dependsOn": ["TASK-2026-032"],
+  "deliverables": [
+    "apps/ops/src/routing",
+    "apps/ops/src/workspace",
+    "apps/ops/src/registry/destinations.ts",
+    "apps/ops/src/App.tsx"
+  ],
+  "corpusRef": {
+    "domain": "operations",
+    "corpusIds": ["QUR-004-058", "QUR-049-006", "QUR-002-282"],
+    "ontologyIds": ["ONT-AMANAH", "ONT-MIZAN", "ONT-TABAYYUN"],
+    "scoringMatrix": {
+      "corpusAlignment": 4.9,
+      "amanahSecurity": 5.0,
+      "kitabahAuditability": 4.9,
+      "mizanPrecision": 4.9,
+      "ihsanImpact": 4.9,
+      "weightedScore": 98.4,
+      "grade": "S"
+    },
+    "rationale": "Functional workspace scoping enforces tenant-boundary Amanah, while URL-addressable state makes every action traceable and precise rather than cosmetic."
+  }
+}
