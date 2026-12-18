@@ -490,3 +490,69 @@ export class AuthSessionService {
     };
   }
 }
+
+export const AUTH_COOKIE_NAME = 'craft_session';
+
+export function parseCookies(header?: string): Record<string, string> {
+  if (!header) return {};
+  const cookies: Record<string, string> = {};
+  for (const pair of header.split(';')) {
+    const idx = pair.indexOf('=');
+    if (idx < 0) continue;
+    const key = pair.slice(0, idx).trim();
+    const val = pair.slice(idx + 1).trim();
+    try {
+      cookies[key] = decodeURIComponent(val);
+    } catch {
+      cookies[key] = val;
+    }
+  }
+  return cookies;
+}
+
+export function formatCookie(
+  name: string,
+  value: string,
+  options: {
+    httpOnly?: boolean;
+    secure?: boolean;
+    sameSite?: 'lax' | 'strict' | 'none';
+    path?: string;
+    maxAge?: number;
+    partitioned?: boolean;
+  } = {},
+): string {
+  const parts = [`${encodeURIComponent(name)}=${encodeURIComponent(value)}`];
+  parts.push(`Path=${options.path ?? '/'}`);
+  if (options.maxAge !== undefined) parts.push(`Max-Age=${Math.floor(options.maxAge / 1000)}`);
+  if (options.httpOnly) parts.push('HttpOnly');
+  if (options.secure) parts.push('Secure');
+  if (options.sameSite) parts.push(`SameSite=${options.sameSite.charAt(0).toUpperCase() + options.sameSite.slice(1)}`);
+  if (options.partitioned) parts.push('Partitioned');
+  return parts.join('; ');
+}
+
+export function setAuthCookie(res: any, token: string, isSecure: boolean): void {
+  const cookieStr = formatCookie(AUTH_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: isSecure,
+    sameSite: isSecure ? 'none' : 'lax',
+    path: '/',
+    maxAge: SESSION_TTL_MS,
+    partitioned: isSecure,
+  });
+  res.append('Set-Cookie', cookieStr);
+}
+
+export function clearAuthCookie(res: any, isSecure: boolean): void {
+  const cookieStr = formatCookie(AUTH_COOKIE_NAME, '', {
+    httpOnly: true,
+    secure: isSecure,
+    sameSite: isSecure ? 'none' : 'lax',
+    path: '/',
+    maxAge: 0,
+    partitioned: isSecure,
+  });
+  res.append('Set-Cookie', cookieStr);
+}
+

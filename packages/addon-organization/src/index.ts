@@ -20,6 +20,24 @@ export const orgUnitModel = defineModel({
   icon: 'users',
   hasThread: true,
   supportsArchive: true,
+  smartButtons: [
+    {
+      id: 'sub_teams',
+      label: 'Sub-Teams',
+      icon: 'users',
+      targetModel: 'organization.unit',
+      domainField: 'parentUnitId',
+      targetNavId: 'organization',
+    },
+    {
+      id: 'unit_workflows',
+      label: 'Pipelines',
+      icon: 'git-branch',
+      targetModel: 'workflow.pipeline',
+      domainField: 'orgUnitId',
+      targetNavId: 'workflow',
+    },
+  ],
   fields: {
     name: fields.char('Team / Guild', {
       required: true,

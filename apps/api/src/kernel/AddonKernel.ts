@@ -20,11 +20,14 @@ import {
   FieldAuditQuery,
   GetViewsResponse,
   HealthSubsystemDto,
+  IrAttachmentDto,
   IrCronDto,
   IrModelAccessDto,
   IrModelSummaryDto,
   IrModuleDto,
   IrRuleDto,
+  IrRuleCreateInput,
+  IrRuleUpdateInput,
   IrSequenceDto,
   LiveFinancialKpiDto,
   MailActivityDto,
@@ -41,6 +44,7 @@ import {
   RelationOptionDto,
   ResGroupDto,
   ResUserDto,
+  SmartButtonCountDto,
   StreamEventDto,
   validateRecordPayload,
   WebSaveRequest,
@@ -48,6 +52,7 @@ import {
   WebSearchReadResponse,
   WorkflowDto,
   WorkspaceDto,
+  ALLOWED_ATTACHMENT_MIMETYPES,
 } from '@craft/contract';
 import {
   AccessDeniedError,
@@ -65,6 +70,8 @@ import {
   type DecisionAuditRecord,
   DecisionAuditSchema,
   hashPassword,
+  IrAttachmentRecord,
+  IrAttachmentSchema,
   IrAuditLogLineSchema,
   IrAuditLogSchema,
   IrCronSchema,
@@ -260,6 +267,8 @@ export class AddonKernel {
     };
   }
 
+  private cronTimer?: NodeJS.Timeout;
+
   private emitEvent(event: StreamEventDto): void {
     this.eventBus.emit('craft:event', event);
   }
@@ -274,13 +283,85 @@ export class AddonKernel {
     await this.orm.schema.update();
     await this.seedAll();
     await syncIrCatalog(this.getEm(), this.orderedAddons, this.registry);
+    this.startCronScheduler(60_000);
   }
 
   async close(): Promise<void> {
+    this.stopCronScheduler();
     if (this.orm) {
       await this.orm.close(true);
       this.orm = null;
     }
+  }
+
+  startCronScheduler(intervalMs = 60_000): void {
+    if (this.cronTimer) return;
+    this.cronTimer = setInterval(async () => {
+      try {
+        await this.runPendingCrons();
+      } catch {
+        // Scheduler loop safety
+      }
+    }, intervalMs);
+    if (this.cronTimer.unref) this.cronTimer.unref();
+  }
+
+  stopCronScheduler(): void {
+    if (this.cronTimer) {
+      clearInterval(this.cronTimer);
+      this.cronTimer = undefined;
+    }
+  }
+
+  async runPendingCrons(): Promise<number> {
+    const em = this.getEm();
+    const crons = await em.find(IrCronSchema, { active: true });
+    let executed = 0;
+    for (const cron of crons) {
+      try {
+        const sysEnv = CraftEnv.system(cron.companyId || 'rocksoul-dx');
+        const modelRecordset = this.boundEnv(sysEnv).model(cron.model);
+        await modelRecordset.call(cron.methodName);
+        cron.lastRunAt = new Date().toISOString();
+        cron.lastStatus = 'Success';
+        executed++;
+      } catch (err: any) {
+        cron.lastRunAt = new Date().toISOString();
+        cron.lastStatus = `Error: ${err?.message ?? 'Execution failed'}`;
+      }
+    }
+    if (executed > 0) {
+      await em.flush();
+    }
+    return executed;
+  }
+
+  async triggerCronJob(cronId: string): Promise<IrCronDto> {
+    const em = this.getEm();
+    const cron = await em.findOne(IrCronSchema, { id: cronId });
+    if (!cron) throw new Error(`Cron job not found: ${cronId}`);
+    try {
+      const sysEnv = CraftEnv.system(cron.companyId || 'rocksoul-dx');
+      const modelRecordset = this.boundEnv(sysEnv).model(cron.model);
+      await modelRecordset.call(cron.methodName);
+      cron.lastRunAt = new Date().toISOString();
+      cron.lastStatus = 'Success';
+    } catch (err: any) {
+      cron.lastRunAt = new Date().toISOString();
+      cron.lastStatus = `Error: ${err?.message ?? 'Execution failed'}`;
+    }
+    await em.flush();
+    return {
+      id: cron.id,
+      name: cron.name,
+      model: cron.model,
+      methodName: cron.methodName,
+      intervalNumber: cron.intervalNumber,
+      intervalType: cron.intervalType,
+      active: cron.active,
+      lastRunAt: cron.lastRunAt,
+      lastStatus: cron.lastStatus,
+    };
   }
 
   private getEm() {
@@ -705,12 +786,34 @@ export class AddonKernel {
       (f) => f.model === model && f.resId === id,
     );
 
+    const attachmentRows = await em.find(
+      IrAttachmentSchema,
+      { resModel: model, resId: id },
+      { orderBy: { createDate: 'DESC' } },
+    );
+    const attachments: IrAttachmentDto[] = attachmentRows.map((att) => ({
+      id: att.id,
+      name: att.name,
+      resModel: att.resModel,
+      resId: att.resId,
+      mimetype: att.mimetype,
+      fileSize: att.fileSize,
+      checksum: att.checksum,
+      companyId: att.companyId,
+      createDate: att.createDate,
+    }));
+
+    const recordset = this.boundEnv(env).model(model).browse([id]);
+    const smartButtons = await recordset.computeSmartButtons(recordObj);
+
     return {
       model,
       record: recordObj,
       one2many,
       relations,
       permissions,
+      smartButtons,
+      attachments,
       chatter: {
         messages,
         activities,
@@ -747,39 +850,37 @@ export class AddonKernel {
     let recordId: string;
     let one2manyResult: Record<string, Record<string, unknown>[]> = {};
 
-    const beforePersist = async ({
-      candidate,
-      isCreate: creating,
-    }: {
-      candidate: Record<string, unknown>;
-      isCreate: boolean;
-    }) => {
-      if (model === 'finance.invoice' && candidate.customerId) {
-        const account = await em.findOne(OperationalItemSchema, {
-          id: String(candidate.customerId),
-          domain: 'relationships',
-        });
-        if (account && (!input.values.counterparty || input.values.customerId)) {
-          candidate.counterparty = account.title;
+    // Pre-flight Divine Corpus Gate validation for financial ledger entries
+    if (model === 'finance.invoice') {
+      const isAmountProvided = input.values.amount !== undefined;
+      let amount = Number(input.values.amount ?? 0);
+      if (isCreate && (!amount || amount <= 0) && input.one2many?.lineIds) {
+        let lineSum = 0;
+        for (const cmd of input.one2many.lineIds) {
+          if (cmd.values) {
+            const q = Number(cmd.values.quantity ?? 1);
+            const p = Number(cmd.values.unitPrice ?? 0);
+            lineSum += q * p;
+          }
         }
+        if (lineSum > 0) amount = lineSum;
       }
 
-      if (model === 'finance.invoice') {
-        const amount = Number(candidate.amount ?? 0);
-        const code = String(candidate.code ?? 'LEDGER');
-        const counterparty = String(candidate.counterparty ?? 'Counterparty');
+      if (isCreate || isAmountProvided) {
+        const code = String(input.values.code ?? 'LEDGER');
+        const counterparty = String(input.values.counterparty ?? 'Counterparty');
         const gate = evaluateOperationalAction({
           sourceType: 'finance',
-          actor: String(candidate.owner ?? env.userName),
-          actionTitle: `${creating ? 'Create' : 'Update'} Ledger Entry ${code} (${counterparty} · $${amount})`,
+          actor: String(input.values.owner ?? env.userName),
+          actionTitle: `${isCreate ? 'Create' : 'Update'} Ledger Entry ${code} (${counterparty} · $${amount})`,
           domainId: 'finance',
           amount,
         });
         const audit = await this.recordDecisionAudit({
-          actor: String(candidate.owner ?? env.userName),
+          actor: String(input.values.owner ?? env.userName),
           sourceType: 'finance',
           domainId: gate.domainId,
-          actionTitle: `${creating ? 'Create' : 'Update'} Ledger Entry ${code} (${counterparty})`,
+          actionTitle: `${isCreate ? 'Create' : 'Update'} Ledger Entry ${code} (${counterparty})`,
           citations: gate.citations,
           ontologyNodes: gate.ontologyNodes,
           matrixScore: gate.score,
@@ -795,6 +896,23 @@ export class AddonKernel {
             gate.blockedReason ?? 'Ledger entry blocked by Divine Corpus Matrix gate.',
             audit,
           );
+        }
+      }
+    }
+
+    const beforePersist = async ({
+      candidate,
+    }: {
+      candidate: Record<string, unknown>;
+      isCreate: boolean;
+    }) => {
+      if (model === 'finance.invoice' && candidate.customerId) {
+        const account = await em.findOne(OperationalItemSchema, {
+          id: String(candidate.customerId),
+          domain: 'relationships',
+        });
+        if (account && (!input.values.counterparty || input.values.customerId)) {
+          candidate.counterparty = account.title;
         }
       }
     };
@@ -923,7 +1041,7 @@ export class AddonKernel {
     const binding = this.registry.get(model);
     if (!binding) throw new Error(`Unknown model: ${model}`);
     const em = this.getEm();
-    await checkModelAcl(em, env, model, 'read');
+    await checkModelAcl(em, env, model, 'write');
 
     const now = Date.now();
     const record: MailMessageRecord = {
@@ -1353,7 +1471,7 @@ export class AddonKernel {
     result: Record<string, unknown> | null;
   }> {
     const em = this.getEm();
-    await checkModelAcl(em, env, 'intelligence.agent', 'read');
+    await checkModelAcl(em, env, 'intelligence.agent', 'write');
 
     const agentRow = (await em.findOne(this.entityFor('intelligence.agent'), { id: agentId })) as any;
     if (!agentRow) {
@@ -1363,6 +1481,13 @@ export class AddonKernel {
     if (!ALLOWED_AGENT_TARGET_MODELS.has(input.model) || !this.registry.has(input.model)) {
       throw new Error(`Model "${input.model}" is not eligible for agent execution.`);
     }
+
+    await checkModelAcl(
+      em,
+      env,
+      input.model,
+      input.operation === 'web_save' && !input.recordId ? 'create' : 'write',
+    );
 
     const domainId: DomainId =
       input.model === 'finance.invoice'
@@ -1683,12 +1808,18 @@ export class AddonKernel {
 
     const nowIso = new Date().toISOString();
     cron.lastRunAt = nowIso;
-    cron.lastStatus = `Executed manually by ${env.userName} · OK`;
+    try {
+      const sysEnv = CraftEnv.system(cron.companyId || env.companyId);
+      await this.boundEnv(sysEnv).model(cron.model).call(cron.methodName);
+      cron.lastStatus = `Executed manually by ${env.userName} · OK`;
+    } catch (err: any) {
+      cron.lastStatus = `Error: ${err?.message ?? 'Execution failed'}`;
+    }
     await em.flush();
 
     await this.logActivity({
       title: `Cron: ${cron.name}`,
-      detail: `${cron.model}.${cron.methodName}() executed cleanly`,
+      detail: `${cron.model}.${cron.methodName}() executed: ${cron.lastStatus}`,
       category: 'system',
       accent: 'lime',
       iconType: 'system',
@@ -1781,9 +1912,10 @@ export class AddonKernel {
     return providers.map((p) => ({ ...p }));
   }
 
-  async markAllNotificationsRead(): Promise<NotificationDto[]> {
+  async markAllNotificationsRead(companyId?: string): Promise<NotificationDto[]> {
     const em = this.getEm();
-    const list = await em.find(NotificationSchema, {});
+    const filter: Record<string, unknown> = companyId ? { companyId } : {};
+    const list = await em.find(NotificationSchema, filter);
     list.forEach((n) => {
       n.read = true;
     });
@@ -1918,9 +2050,19 @@ export class AddonKernel {
       .filter((u) => (u.companyId ?? 'rocksoul-dx') === companyId && u.active !== false)
       .reduce((s, u) => s + u.headcount, 0);
 
+    const scopedWorkspaces = workspaces.filter(
+      (w) => (w.companyId ?? 'rocksoul-dx') === companyId,
+    );
+    const scopedNotifications = notifications.filter(
+      (n) => !n.companyId || (n.companyId ?? 'rocksoul-dx') === companyId,
+    );
+    const scopedAudits = auditRows.filter(
+      (a) => !a.companyId || (a.companyId ?? 'rocksoul-dx') === companyId,
+    );
+
     return {
       organizations: allowedOrgs.map((o): OrganizationDto => ({ ...o })),
-      workspaces: workspaces.map((w): WorkspaceDto => ({ ...w })),
+      workspaces: scopedWorkspaces.map((w): WorkspaceDto => ({ ...w })),
       workflows: workflows.map((wf): WorkflowDto => ({ ...wf })),
       healthSubsystems: healthSubsystems.map((h): HealthSubsystemDto => ({ ...h })),
       agents,
@@ -1938,10 +2080,10 @@ export class AddonKernel {
       engineeringProviders: engineeringProviders.map(
         (p): EngineeringProviderDto => ({ ...p }),
       ),
-      notifications: notifications.map((n): NotificationDto => ({ ...n })),
+      notifications: scopedNotifications.map((n): NotificationDto => ({ ...n })),
       moduleMetrics: {
         organization: {
-          metric: String(activeMembers || workspaces.reduce((s, w) => s + w.memberCount, 0)),
+          metric: String(activeMembers || scopedWorkspaces.reduce((s, w) => s + w.memberCount, 0)),
           label: 'Active Members',
         },
         resources: { metric: `${avgResourceUtilization}%`, label: 'Avg Load' },
@@ -1949,7 +2091,7 @@ export class AddonKernel {
         intelligence: { metric: String(agents.length), label: 'Active Agents' },
         relationships: { metric: String(relationshipItems.length), label: 'Accounts' },
         finance: { metric: revenueK, label: 'Recognized Rev' },
-        communication: { metric: String(notifications.length), label: 'Active Threads' },
+        communication: { metric: String(scopedNotifications.length), label: 'Active Threads' },
         observability: {
           metric: `${healthySubsystems}/${healthSubsystems.length}`,
           label: 'Healthy Nodes',
@@ -1960,7 +2102,293 @@ export class AddonKernel {
         },
       },
       liveKpis,
-      recentDecisions: auditRows.map(toDecisionAuditDto),
+      recentDecisions: scopedAudits.map(toDecisionAuditDto),
     };
+  }
+
+  // -------------------- Attachments CRUD --------------------
+
+  async uploadAttachment(
+    env: CraftEnv,
+    model: string,
+    resId: string,
+    input: { name: string; mimetype: string; contentBase64: string },
+  ): Promise<IrAttachmentDto> {
+    const em = this.getEm();
+    await checkModelAcl(em, env, model, 'write');
+
+    if (!ALLOWED_ATTACHMENT_MIMETYPES.includes(input.mimetype as any)) {
+      throw new ValidationError(`Unsupported mimetype: ${input.mimetype}`);
+    }
+
+    const cleanBase64 = input.contentBase64.replace(/^data:[^;]+;base64,/, '').trim();
+    const approxBytes = Math.floor((cleanBase64.length * 3) / 4);
+    if (approxBytes > 2 * 1024 * 1024) {
+      throw new ValidationError('File size exceeds the 2MB limit.');
+    }
+
+    const checksum = crypto.createHash('sha256').update(cleanBase64).digest('hex');
+    const attId = `att-${crypto.randomUUID().slice(0, 8)}`;
+    const nowIso = new Date().toISOString();
+
+    const attRecord: IrAttachmentRecord = {
+      id: attId,
+      name: input.name.trim(),
+      resModel: model,
+      resId,
+      mimetype: input.mimetype,
+      fileSize: approxBytes,
+      checksum,
+      companyId: env.companyId,
+      createDate: nowIso,
+      contentBase64: cleanBase64,
+    };
+
+    em.persist(em.create(IrAttachmentSchema, attRecord));
+
+    const sizeKb = Math.round(approxBytes / 1024);
+    const chatterBody = `Attached file: ${input.name.trim()} (${input.mimetype}, ${sizeKb} KB)`;
+    em.persist(
+      em.create(MailMessageSchema, {
+        id: `msg-${crypto.randomUUID().slice(0, 8)}`,
+        model,
+        resId,
+        authorId: env.uid,
+        authorName: env.userName,
+        messageType: 'notification',
+        subtype: 'Attachment Uploaded',
+        body: chatterBody,
+        companyId: env.companyId,
+        createdAt: nowIso,
+        createdAtMs: Date.now(),
+      }),
+    );
+
+    await em.flush();
+
+    this.emitEvent({
+      type: 'record_mutated',
+      timestamp: nowIso,
+      companyId: env.companyId,
+      model,
+      recordId: resId,
+    });
+
+    return {
+      id: attId,
+      name: attRecord.name,
+      resModel: attRecord.resModel,
+      resId: attRecord.resId,
+      mimetype: attRecord.mimetype,
+      fileSize: attRecord.fileSize,
+      checksum: attRecord.checksum,
+      companyId: attRecord.companyId,
+      createDate: attRecord.createDate,
+    };
+  }
+
+  async listAttachments(
+    env: CraftEnv,
+    model: string,
+    resId: string,
+  ): Promise<IrAttachmentDto[]> {
+    const em = this.getEm();
+    await checkModelAcl(em, env, model, 'read');
+    const filter: Record<string, unknown> = { resModel: model, resId };
+    if (!env.isAdmin()) {
+      filter.companyId = env.companyId;
+    }
+    const rows = await em.find(IrAttachmentSchema, filter, {
+      orderBy: { createDate: 'DESC' },
+    });
+    return rows.map((att) => ({
+      id: att.id,
+      name: att.name,
+      resModel: att.resModel,
+      resId: att.resId,
+      mimetype: att.mimetype,
+      fileSize: att.fileSize,
+      checksum: att.checksum,
+      companyId: att.companyId,
+      createDate: att.createDate,
+    }));
+  }
+
+  async getAttachmentContent(
+    env: CraftEnv,
+    attachmentId: string,
+  ): Promise<{ attachment: IrAttachmentDto; contentBase64: string }> {
+    const em = this.getEm();
+    const att = await em.findOne(IrAttachmentSchema, { id: attachmentId });
+    if (!att) {
+      throw new Error(`Attachment not found: ${attachmentId}`);
+    }
+    await checkModelAcl(em, env, att.resModel, 'read');
+    if (!env.isAdmin() && att.companyId !== env.companyId && !env.allowedCompanyIds.includes(att.companyId)) {
+      throw new AccessDeniedError('Access to attachment denied.');
+    }
+    return {
+      attachment: {
+        id: att.id,
+        name: att.name,
+        resModel: att.resModel,
+        resId: att.resId,
+        mimetype: att.mimetype,
+        fileSize: att.fileSize,
+        checksum: att.checksum,
+        companyId: att.companyId,
+        createDate: att.createDate,
+      },
+      contentBase64: att.contentBase64 ?? '',
+    };
+  }
+
+  async deleteAttachment(env: CraftEnv, attachmentId: string): Promise<void> {
+    const em = this.getEm();
+    const att = await em.findOne(IrAttachmentSchema, { id: attachmentId });
+    if (!att) return;
+    await checkModelAcl(em, env, att.resModel, 'write');
+    if (!env.isAdmin() && att.companyId !== env.companyId) {
+      throw new AccessDeniedError('Cannot delete attachment belonging to another company.');
+    }
+    await em.nativeDelete(IrAttachmentSchema, { id: attachmentId });
+  }
+
+  async listAllAttachments(env: CraftEnv): Promise<IrAttachmentDto[]> {
+    const em = this.getEm();
+    const filter: Record<string, unknown> = {};
+    if (!env.isAdmin()) {
+      filter.companyId = env.companyId;
+    }
+    const rows = await em.find(IrAttachmentSchema, filter, {
+      orderBy: { createDate: 'DESC' },
+    });
+    return rows.map((att) => ({
+      id: att.id,
+      name: att.name,
+      resModel: att.resModel,
+      resId: att.resId,
+      mimetype: att.mimetype,
+      fileSize: att.fileSize,
+      checksum: att.checksum,
+      companyId: att.companyId,
+      createDate: att.createDate,
+    }));
+  }
+
+  // -------------------- Admin Management: ir.rule & res.users --------------------
+
+  async createOrUpdateRule(
+    env: CraftEnv,
+    input: {
+      id?: string;
+      name?: string;
+      model?: string;
+      domainJson?: string;
+      groupsJson?: string;
+      permRead?: boolean;
+      permWrite?: boolean;
+      permCreate?: boolean;
+      permUnlink?: boolean;
+      global?: boolean;
+      active?: boolean;
+    },
+  ): Promise<IrRuleDto> {
+    if (!env.isAdmin()) {
+      throw new AccessDeniedError('Only administrators can create or update ir.rules.');
+    }
+    const em = this.getEm();
+    let rule: any;
+    if (input.id) {
+      rule = await em.findOne(IrRuleSchema, { id: input.id });
+      if (!rule) throw new Error(`Rule ${input.id} not found.`);
+      if (input.name !== undefined) rule.name = input.name;
+      if (input.model !== undefined) rule.model = input.model;
+      if (input.domainJson !== undefined) rule.domainJson = input.domainJson;
+      if (input.groupsJson !== undefined) rule.groupsJson = input.groupsJson;
+      if (input.permRead !== undefined) rule.permRead = input.permRead;
+      if (input.permWrite !== undefined) rule.permWrite = input.permWrite;
+      if (input.permCreate !== undefined) rule.permCreate = input.permCreate;
+      if (input.permUnlink !== undefined) rule.permUnlink = input.permUnlink;
+      if (input.global !== undefined) rule.global = input.global;
+      if (input.active !== undefined) rule.active = input.active;
+    } else {
+      if (!input.name || !input.model) {
+        throw new ValidationError('Name and model are required to create a rule.');
+      }
+      const id = `rule-${crypto.randomUUID().slice(0, 8)}`;
+      rule = em.create(IrRuleSchema, {
+        id,
+        name: input.name,
+        model: input.model,
+        domainJson: input.domainJson ?? '[]',
+        groupsJson: input.groupsJson ?? '[]',
+        permRead: input.permRead ?? true,
+        permWrite: input.permWrite ?? true,
+        permCreate: input.permCreate ?? true,
+        permUnlink: input.permUnlink ?? false,
+        global: input.global ?? false,
+        active: input.active ?? true,
+      });
+      em.persist(rule);
+    }
+    await em.flush();
+    return {
+      id: rule.id,
+      name: rule.name,
+      model: rule.model,
+      domainJson: rule.domainJson,
+      groupsJson: rule.groupsJson,
+      permRead: rule.permRead,
+      permWrite: rule.permWrite,
+      permCreate: rule.permCreate,
+      permUnlink: rule.permUnlink,
+      global: rule.global,
+      active: rule.active,
+    };
+  }
+
+  async deleteRule(env: CraftEnv, ruleId: string): Promise<void> {
+    if (!env.isAdmin()) {
+      throw new AccessDeniedError('Only administrators can delete ir.rules.');
+    }
+    const em = this.getEm();
+    await em.nativeDelete(IrRuleSchema, { id: ruleId });
+  }
+
+  async resetUserPassword(
+    env: CraftEnv,
+    userId: string,
+    newPassword?: string,
+  ): Promise<{ success: boolean; tempPassword?: string }> {
+    if (!env.isAdmin()) {
+      throw new AccessDeniedError('Only administrators can reset user passwords.');
+    }
+    const em = this.getEm();
+    const user = await em.findOne(ResUserSchema, { id: userId });
+    if (!user) throw new Error(`User not found: ${userId}`);
+    const pass = newPassword?.trim() || `AdminReset@${Math.floor(1000 + Math.random() * 9000)}`;
+    user.passwordHash = hashPassword(pass);
+    user.loginEnabled = true;
+    user.writeDate = new Date().toISOString();
+    await em.flush();
+    return { success: true, tempPassword: pass };
+  }
+
+  async toggleUserActive(
+    env: CraftEnv,
+    userId: string,
+    active: boolean,
+  ): Promise<ResUserDto> {
+    if (!env.isAdmin()) {
+      throw new AccessDeniedError('Only administrators can toggle user accounts.');
+    }
+    const em = this.getEm();
+    const user = await em.findOne(ResUserSchema, { id: userId });
+    if (!user) throw new Error(`User not found: ${userId}`);
+    user.active = active;
+    user.writeDate = new Date().toISOString();
+    await em.flush();
+    return toResUserDto(user);
   }
 }

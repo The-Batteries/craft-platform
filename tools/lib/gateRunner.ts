@@ -13,6 +13,7 @@ export const CANONICAL_TEST_FILES = [
   'packages/contract/src/governance.test.ts',
   'packages/divine-corpus/src/corpusEngine.test.ts',
   'packages/orm-engine/src/ormEngine.test.ts',
+  'packages/sdk/src/sdk.test.ts',
   'packages/addon-base/src/addonResolver.test.ts',
   'apps/api/src/kernel/addonKernel.test.ts',
   'apps/api/src/services/corpusRuntimeGate.test.ts',

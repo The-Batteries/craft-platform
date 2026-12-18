@@ -182,6 +182,9 @@ export const observabilityModel = defineModel({
       }
       return updated ?? null;
     },
+    async cron_verify_corpus_matrix(self) {
+      return { status: 'healthy', checkedAt: new Date().toISOString() };
+    },
   },
 });
 

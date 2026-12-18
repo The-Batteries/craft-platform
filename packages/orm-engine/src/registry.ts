@@ -133,6 +133,7 @@ export class CraftModelRegistry {
       inherits: baseMeta.inherits ? { ...baseMeta.inherits } : undefined,
       fields: baseMeta.fields.map((f) => ({ ...f })),
       actions: baseMeta.actions.map((a) => ({ ...a })),
+      smartButtons: baseMeta.smartButtons ? baseMeta.smartButtons.map((b) => ({ ...b })) : undefined,
       view: { ...baseMeta.view },
     };
 
@@ -174,6 +175,9 @@ export class CraftModelRegistry {
       onchangeHooks: [
         ...(def?.onchangeHook ? [def.onchangeHook] : []),
         ...(input.onchangeHook ? [input.onchangeHook] : []),
+      ],
+      beforePersistHooks: [
+        ...(def?.beforePersistHook ? [def.beforePersistHook] : []),
       ],
       constrains: [...(def?.constrains ?? [])],
       methods: methodsMap,
@@ -237,6 +241,14 @@ export class CraftModelRegistry {
       }
     }
 
+    for (const btn of ext.addSmartButtons ?? []) {
+      const list = target.metadata.smartButtons ?? [];
+      if (!list.some((b) => b.id === btn.id)) {
+        list.push({ ...btn });
+      }
+      target.metadata.smartButtons = list;
+    }
+
     if (ext.defaultValues) {
       Object.assign(target.defaultValues, ext.defaultValues);
     }
@@ -245,6 +257,9 @@ export class CraftModelRegistry {
     }
     if (ext.onchangeHook) {
       target.onchangeHooks.push(ext.onchangeHook);
+    }
+    if (ext.beforePersistHook) {
+      target.beforePersistHooks.push(ext.beforePersistHook);
     }
     if (ext.constrains) {
       target.constrains.push(...ext.constrains);

@@ -210,3 +210,99 @@ export function matchesDomain(
 ): boolean {
   return createDomainMatcher(rawDomain, options)(record);
 }
+
+/**
+ * Compiles a Polish-notation Odoo domain AST into a pure MikroORM `FilterQuery` object
+ * (`$and`, `$or`, `$not`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$like`)
+ * so `em.findAndCount` pushes down scalar filters natively via ORM without any raw SQL.
+ * Returns `{ pushdown: false, where: {} }` when any expression requires JS-side evaluation
+ * (e.g. JSON-serialized `many2many` arrays, dot-paths, `child_of`, case-sensitive `like`, or wildcards).
+ */
+export function compileDomainToMikroFilter(
+  rawDomain: unknown[],
+  options: {
+    allowedFields?: Set<string>;
+    nonPushdownFields?: Set<string>;
+    env?: CraftEnv;
+  } = {},
+): { pushdown: boolean; where: Record<string, unknown> } {
+  const ast = parseDomainAst(rawDomain, options.allowedFields);
+  if (!ast) {
+    return { pushdown: true, where: {} };
+  }
+
+  const compileNode = (node: AstNode): Record<string, unknown> | null => {
+    switch (node.kind) {
+      case 'and': {
+        const left = compileNode(node.left);
+        const right = compileNode(node.right);
+        if (!left || !right) return null;
+        return { $and: [left, right] };
+      }
+      case 'or': {
+        const left = compileNode(node.left);
+        const right = compileNode(node.right);
+        if (!left || !right) return null;
+        return { $or: [left, right] };
+      }
+      case 'not': {
+        if (node.inner.kind === 'leaf' && node.inner.op === '=') {
+          const val = resolveTokenValue(node.inner.value, options.env);
+          if (node.inner.field.includes('.') || options.nonPushdownFields?.has(node.inner.field)) {
+            return null;
+          }
+          return { [node.inner.field]: { $ne: val } };
+        }
+        const inner = compileNode(node.inner);
+        if (!inner) return null;
+        return { $not: inner };
+      }
+      case 'leaf': {
+        if (node.field.includes('.')) return null;
+        if (options.nonPushdownFields?.has(node.field)) return null;
+        const expected = resolveTokenValue(node.value, options.env);
+
+        switch (node.op) {
+          case '=':
+            return { [node.field]: expected };
+          case '!=':
+            return { [node.field]: { $ne: expected } };
+          case '>':
+            return { [node.field]: { $gt: expected } };
+          case '>=':
+            return { [node.field]: { $gte: expected } };
+          case '<':
+            return { [node.field]: { $lt: expected } };
+          case '<=':
+            return { [node.field]: { $lte: expected } };
+          case 'in': {
+            const list = Array.isArray(expected) ? expected : [expected];
+            if (list.length === 0) return { id: '__never_matches__' };
+            return { [node.field]: { $in: list } };
+          }
+          case 'not in': {
+            const list = Array.isArray(expected) ? expected : [expected];
+            if (list.length === 0) return {};
+            return { [node.field]: { $nin: list } };
+          }
+          case 'ilike': {
+            const text = String(expected ?? '');
+            if (text.includes('%') || text.includes('_')) return null;
+            return { [node.field]: { $like: `%${text}%` } };
+          }
+          case 'like':
+          case 'child_of':
+            return null;
+          default:
+            return null;
+        }
+      }
+    }
+  };
+
+  const where = compileNode(ast);
+  if (!where) {
+    return { pushdown: false, where: {} };
+  }
+  return { pushdown: true, where };
+}

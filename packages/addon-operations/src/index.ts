@@ -67,6 +67,19 @@ function makeOpsModel(config: {
     icon: config.icon,
     hasThread: true,
     supportsArchive: true,
+    smartButtons:
+      config.domain === 'relationships'
+        ? [
+            {
+              id: 'account_invoices',
+              label: 'Invoices',
+              icon: 'landmark',
+              targetModel: 'finance.invoice',
+              domainField: 'customerId',
+              targetNavId: 'finance',
+            },
+          ]
+        : undefined,
     fields: {
       title: fields.char('Name', {
         required: true,

@@ -10,11 +10,11 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.ts",
-    "build": "vite build",
+    "build": "vite build && tsx tools/build-server.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test packages/contract/src/metadataValidator.test.ts packages/contract/src/governance.test.ts packages/divine-corpus/src/corpusEngine.test.ts packages/orm-engine/src/ormEngine.test.ts packages/addon-base/src/addonResolver.test.ts apps/api/src/kernel/addonKernel.test.ts apps/api/src/services/corpusRuntimeGate.test.ts apps/api/src/router.test.ts tools/lib/governanceEngine.test.ts",
+    "test": "tsx --test packages/contract/src/metadataValidator.test.ts packages/contract/src/governance.test.ts packages/divine-corpus/src/corpusEngine.test.ts packages/orm-engine/src/ormEngine.test.ts packages/sdk/src/sdk.test.ts packages/addon-base/src/addonResolver.test.ts apps/api/src/kernel/addonKernel.test.ts apps/api/src/services/corpusRuntimeGate.test.ts apps/api/src/router.test.ts tools/lib/governanceEngine.test.ts",
     "docs:index": "tsx tools/docs-index.ts",
     "docs:index:check": "tsx tools/docs-index.ts --check",
     "govern:check": "tsx tools/govern-check.ts",

@@ -76,7 +76,17 @@ export interface FieldMetadata {
   readonlyExpr?: string;
   invisibleExpr?: string;
   requiredExpr?: string;
+  triggersOnchange?: boolean;
   addedByAddon?: string;
+}
+
+export interface SmartButtonMetadata {
+  id: string;
+  label: string;
+  icon: string;
+  targetModel: string;
+  domainField: string;
+  targetNavId?: Exclude<NavSectionId, 'command-center'>;
 }
 
 export interface ActionMetadata {
@@ -133,6 +143,7 @@ export interface ModelMetadata {
   fields: FieldMetadata[];
   view: ModelViewConfig;
   actions: ActionMetadata[];
+  smartButtons?: SmartButtonMetadata[];
 }
 
 export interface AddonManifest {

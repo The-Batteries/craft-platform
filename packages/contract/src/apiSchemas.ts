@@ -191,3 +191,50 @@ export const AdminSequenceUpdateInputSchema = z.object({
   active: z.boolean().optional(),
 });
 
+export const ALLOWED_ATTACHMENT_MIMETYPES = [
+  'text/plain',
+  'text/csv',
+  'application/json',
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+] as const;
+
+export const AttachmentUploadInputSchema = z.object({
+  name: z.string().trim().min(1).max(140),
+  resModel: SafeIdentifierSchema,
+  resId: SafeIdentifierSchema,
+  mimetype: z.enum(ALLOWED_ATTACHMENT_MIMETYPES),
+  dataBase64: z.string().min(1).max(2_800_000),
+});
+export type AttachmentUploadInput = z.infer<typeof AttachmentUploadInputSchema>;
+
+export const IrRuleCreateInputSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  model: z.string().trim().min(1).max(64),
+  domainJson: z.string().trim().min(2).max(1000).default('[]'),
+  groupsJson: z.string().trim().min(2).max(500).default('[]'),
+  permRead: z.boolean().default(true),
+  permWrite: z.boolean().default(true),
+  permCreate: z.boolean().default(true),
+  permUnlink: z.boolean().default(true),
+  global: z.boolean().default(false),
+  active: z.boolean().default(true),
+});
+export type IrRuleCreateInput = z.infer<typeof IrRuleCreateInputSchema>;
+
+export const IrRuleUpdateInputSchema = z.object({
+  id: SafeIdentifierSchema,
+  name: z.string().trim().min(2).max(120).optional(),
+  model: z.string().trim().min(1).max(64).optional(),
+  domainJson: z.string().trim().min(2).max(1000).optional(),
+  groupsJson: z.string().trim().min(2).max(500).optional(),
+  permRead: z.boolean().optional(),
+  permWrite: z.boolean().optional(),
+  permCreate: z.boolean().optional(),
+  permUnlink: z.boolean().optional(),
+  global: z.boolean().optional(),
+  active: z.boolean().optional(),
+});
+export type IrRuleUpdateInput = z.infer<typeof IrRuleUpdateInputSchema>;

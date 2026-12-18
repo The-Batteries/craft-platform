@@ -38,6 +38,7 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(__dirname, '.'),
         '@craft/contract': path.resolve(__dirname, 'packages/contract/src/index.ts'),
+        '@craft/sdk': path.resolve(__dirname, 'packages/sdk/src/index.ts'),
         '@craft/divine-corpus': path.resolve(__dirname, 'packages/divine-corpus/src/index.ts'),
         '@craft/design-tokens': path.resolve(__dirname, 'packages/design-tokens/src/index.ts'),
         '@craft/ui': path.resolve(__dirname, 'packages/ui/src/index.ts'),

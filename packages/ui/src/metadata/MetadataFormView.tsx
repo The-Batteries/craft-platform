@@ -4,7 +4,10 @@ import {
   ArrowUpRight,
   Archive,
   Check,
+  Download,
+  FileText,
   Layers,
+  Paperclip,
   Play,
   Plus,
   Save,
@@ -12,11 +15,13 @@ import {
 } from 'lucide-react';
 import type {
   FieldMetadata,
+  IrAttachmentDto,
   ModelMetadata,
   ModelPermissionsDto,
   One2manyCommand,
   RecordChatterDto,
   RelationOptionDto,
+  SmartButtonCountDto,
 } from '@craft/contract';
 import { ChatterAuditPanel } from './ChatterAuditPanel';
 
@@ -28,6 +33,8 @@ export interface MetadataFormViewProps {
   initialOne2many?: Record<string, Record<string, unknown>[]>;
   relations?: Record<string, RelationOptionDto[]>;
   permissions?: ModelPermissionsDto;
+  smartButtons?: SmartButtonCountDto[];
+  attachments?: IrAttachmentDto[];
   chatter?: RecordChatterDto | null;
   onBackToList: () => void;
   onNewRecord: () => void;
@@ -60,6 +67,10 @@ export interface MetadataFormViewProps {
     note?: string;
   }) => Promise<void>;
   onOpenRelation?: (targetModel: string, recordId: string) => void;
+  onNavigateSmartButton?: (btn: SmartButtonCountDto) => void;
+  onUploadAttachment?: (file: File) => Promise<void>;
+  onDownloadAttachment?: (attachmentId: string, filename: string) => Promise<void>;
+  onDeleteAttachment?: (attachmentId: string) => Promise<void>;
 }
 
 interface EditableChildLine {
@@ -78,6 +89,8 @@ export const MetadataFormView: React.FC<MetadataFormViewProps> = ({
   initialOne2many = {},
   relations = {},
   permissions = { read: true, write: true, create: true, unlink: true },
+  smartButtons,
+  attachments,
   chatter = null,
   onBackToList,
   onNewRecord,
@@ -88,6 +101,10 @@ export const MetadataFormView: React.FC<MetadataFormViewProps> = ({
   onPostChatterMessage,
   onScheduleActivity,
   onOpenRelation,
+  onNavigateSmartButton,
+  onUploadAttachment,
+  onDownloadAttachment,
+  onDeleteAttachment,
 }) => {
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [lineMap, setLineMap] = useState<Record<string, EditableChildLine[]>>({});
@@ -199,6 +216,7 @@ export const MetadataFormView: React.FC<MetadataFormViewProps> = ({
     if (
       field.type === 'many2one' ||
       field.type === 'status' ||
+      Boolean(field.triggersOnchange) ||
       field.name === 'amount'
     ) {
       void triggerOnchange(next, lineMap, field.name);
@@ -404,6 +422,33 @@ export const MetadataFormView: React.FC<MetadataFormViewProps> = ({
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {/* Odoo Relational Smart Buttons Strip */}
+          {smartButtons && smartButtons.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 p-2 rounded-lg bg-[#080B12] border border-slate-800/90">
+              {smartButtons.map((btn) => (
+                <button
+                  key={btn.id}
+                  type="button"
+                  onClick={() => onNavigateSmartButton?.(btn)}
+                  className="group inline-flex items-center gap-2.5 px-3 py-1.5 rounded-md bg-[#0D111C] border border-slate-700/80 hover:border-cyan-400/80 hover:bg-[#13192B] text-left transition-all"
+                >
+                  <div className="p-1 rounded bg-cyan-500/10 text-cyan-400 group-hover:text-[#D4FF00] group-hover:bg-[#D4FF00]/10 transition-colors">
+                    <Layers className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <div className="font-mono text-xs font-bold text-white group-hover:text-[#D4FF00] tabular-nums leading-none">
+                      {btn.count}
+                    </div>
+                    <div className="text-[10px] text-slate-400 group-hover:text-slate-200 mt-0.5 leading-none">
+                      {btn.label}
+                    </div>
+                  </div>
+                  <ArrowUpRight className="w-3 h-3 text-slate-500 group-hover:text-cyan-300 ml-0.5 transition-colors" />
+                </button>
+              ))}
             </div>
           )}
 
@@ -692,7 +737,85 @@ export const MetadataFormView: React.FC<MetadataFormViewProps> = ({
         </form>
 
         {/* Right-Docked Odoo Chatter & Diffs */}
-        <div className="xl:col-span-4">
+        <div className="xl:col-span-4 space-y-3">
+          {/* Relational Attachments Panel */}
+          {recordId && (
+            <div className="rounded-lg border border-slate-800/95 bg-[#0D1019] p-3.5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Paperclip className="w-3.5 h-3.5 text-cyan-400" />
+                  <span className="font-[var(--font-display)] font-bold text-xs uppercase tracking-wider text-white">
+                    Attachments ({attachments?.length ?? 0})
+                  </span>
+                </div>
+                {permissions.write && onUploadAttachment && (
+                  <label className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#131826] border border-cyan-500/50 text-cyan-300 hover:text-white hover:bg-cyan-500/20 text-[10.5px] font-semibold cursor-pointer transition-colors">
+                    <Plus className="w-3 h-3" />
+                    <span>Upload</span>
+                    <input
+                      type="file"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file && onUploadAttachment) {
+                          void onUploadAttachment(file);
+                          e.target.value = '';
+                        }
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+
+              {attachments && attachments.length > 0 ? (
+                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                  {attachments.map((att) => (
+                    <div
+                      key={att.id}
+                      className="flex items-center justify-between gap-2 p-2 rounded bg-[#080B12] border border-slate-800/80 text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-white font-medium truncate text-[11px]" title={att.name}>
+                            {att.name}
+                          </div>
+                          <div className="text-[9.5px] font-mono text-slate-500">
+                            {att.fileSize ? `${Math.round(att.fileSize / 1024)} KB` : 'file'} · {att.mimetype}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {onDownloadAttachment && (
+                          <button
+                            type="button"
+                            title="Download attachment"
+                            onClick={() => onDownloadAttachment(att.id, att.name)}
+                            className="p-1 text-slate-400 hover:text-cyan-300 transition-colors"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {permissions.unlink && onDeleteAttachment && (
+                          <button
+                            type="button"
+                            title="Delete attachment"
+                            onClick={() => onDeleteAttachment(att.id)}
+                            className="p-1 text-slate-400 hover:text-rose-400 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-500 italic">No attachments uploaded yet.</p>
+              )}
+            </div>
+          )}
+
           <ChatterAuditPanel
             chatter={chatter}
             hasThread={metadata.hasThread !== false}

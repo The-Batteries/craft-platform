@@ -147,6 +147,28 @@ export interface IrCronDto {
   lastStatus?: string;
 }
 
+export interface IrAttachmentDto {
+  id: string;
+  name: string;
+  resModel: string;
+  resId: string;
+  mimetype: string;
+  fileSize: number;
+  checksum: string;
+  companyId: string;
+  createDate: string;
+}
+
+export interface SmartButtonCountDto {
+  id: string;
+  label: string;
+  icon: string;
+  targetModel: string;
+  domainField: string;
+  targetNavId?: string;
+  count: number;
+}
+
 export interface FieldAuditLineDto {
   id: string;
   fieldName: string;
@@ -268,6 +290,8 @@ export interface RecordDetailResponse {
   relations: Record<string, RelationOptionDto[]>;
   permissions: ModelPermissionsDto;
   chatter: RecordChatterDto;
+  smartButtons?: SmartButtonCountDto[];
+  attachments?: IrAttachmentDto[];
 }
 
 export interface OnchangeResponse {

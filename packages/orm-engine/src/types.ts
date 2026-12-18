@@ -8,6 +8,7 @@ import type {
   FieldMetadata,
   ModelMetadata,
   ModelViewConfig,
+  SmartButtonMetadata,
 } from '@craft/contract';
 import type { CraftEnv } from './craftEnv';
 import type { CraftRecordset } from './recordset';
@@ -119,6 +120,15 @@ export type RecordOnchangeHook = (ctx: {
   em: EntityManager;
 }) => Promise<RecordOnchangeOutcome> | RecordOnchangeOutcome;
 
+export type RecordBeforePersistHook = (ctx: {
+  candidate: Record<string, unknown>;
+  isCreate: boolean;
+  one2many: Record<string, Record<string, unknown>[]>;
+  beforeSnapshot?: Record<string, unknown> | null;
+  env: CraftEnv;
+  em: EntityManager;
+}) => Promise<void> | void;
+
 export interface ModelConstraintDef {
   name?: string;
   fields: string[];
@@ -157,9 +167,11 @@ export interface CraftModelDef {
   fields: Record<string, FieldDescriptor>;
   view: ModelViewConfig;
   actions?: ActionMetadata[];
+  smartButtons?: SmartButtonMetadata[];
   methods?: Record<string, ModelMethodHandler>;
   computeHook?: RecordComputeHook;
   onchangeHook?: RecordOnchangeHook;
+  beforePersistHook?: RecordBeforePersistHook;
   constrains?: ModelConstraintDef[];
 }
 
@@ -170,10 +182,12 @@ export interface ModelExtensionDescriptor {
   addFields?: FieldMetadata[];
   fields?: Record<string, FieldDescriptor>;
   addActions?: ActionMetadata[];
+  addSmartButtons?: SmartButtonMetadata[];
   defaultValues?: Record<string, unknown>;
   methods?: Record<string, ModelMethodHandler>;
   computeHook?: RecordComputeHook;
   onchangeHook?: RecordOnchangeHook;
+  beforePersistHook?: RecordBeforePersistHook;
   constrains?: ModelConstraintDef[];
 }
 
@@ -190,6 +204,7 @@ export interface RegisteredModelBinding {
   companyScoped: boolean;
   computeHooks: RecordComputeHook[];
   onchangeHooks: RecordOnchangeHook[];
+  beforePersistHooks: RecordBeforePersistHook[];
   constrains: ModelConstraintDef[];
   methods: Map<string, ModelMethodHandler[]>;
   extensions: Array<{ addonName: string; addedFields: string[] }>;
@@ -244,6 +259,8 @@ export interface SystemModelSchemas {
   irAuditLogLine?: EntitySchema<any>;
   mailMessage?: EntitySchema<any>;
   mailTrackingValue?: EntitySchema<any>;
+  irAttachment?: EntitySchema<any>;
+  irModelData?: EntitySchema<any>;
 }
 
 export type ActivityLoggerFn = (input: ActivityLogInput) => Promise<void>;

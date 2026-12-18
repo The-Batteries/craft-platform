@@ -23,6 +23,9 @@
       "@craft/contract": [
         "./packages/contract/src/index.ts"
       ],
+      "@craft/sdk": [
+        "./packages/sdk/src/index.ts"
+      ],
       "@craft/divine-corpus": [
         "./packages/divine-corpus/src/index.ts"
       ],

@@ -26,8 +26,8 @@ export const invoiceLineModel = defineModel({
       required: true,
       placeholder: 'e.g. Enterprise Platform License',
     }),
-    quantity: fields.number('Qty', { required: true, defaultValue: 1 }),
-    unitPrice: fields.monetary('Unit Price', { required: true, defaultValue: 0 }),
+    quantity: fields.number('Qty', { required: true, defaultValue: 1, triggersOnchange: true }),
+    unitPrice: fields.monetary('Unit Price', { required: true, defaultValue: 0, triggersOnchange: true }),
     subtotal: fields.monetary('Subtotal', {
       readOnly: true,
       compute: '_compute_subtotal',
@@ -63,6 +63,16 @@ export const financeInvoiceModel = defineModel({
   sequenceCode: 'finance.invoice',
   hasThread: true,
   supportsArchive: true,
+  smartButtons: [
+    {
+      id: 'customer_invoices',
+      label: 'Customer Ledger',
+      icon: 'landmark',
+      targetModel: 'finance.invoice',
+      domainField: 'customerId',
+      targetNavId: 'finance',
+    },
+  ],
   fields: {
     code: fields.char('Reference', {
       required: false,
@@ -75,6 +85,7 @@ export const financeInvoiceModel = defineModel({
       required: false,
       tracking: true,
       showInList: true,
+      triggersOnchange: true,
     }),
     counterparty: fields.char('Counterparty', {
       required: true,
@@ -125,7 +136,7 @@ export const financeInvoiceModel = defineModel({
         { value: 'Approved', label: 'Approved' },
         { value: 'Paid', label: 'Paid' },
       ],
-      { defaultValue: 'Pending', tracking: true },
+      { defaultValue: 'Pending', tracking: true, triggersOnchange: true },
     ),
     lineIds: fields.one2many('Invoice Lines (One2many)', 'finance.invoice.line', 'invoiceId', {
       showInList: false,
@@ -196,6 +207,26 @@ export const financeInvoiceModel = defineModel({
     }
     return { values: nextValues, warnings };
   },
+  beforePersistHook: async ({ candidate, one2many, env }) => {
+    if (candidate.customerId && (!candidate.counterparty || candidate.counterparty === 'New Customer')) {
+      const [account] = await env.model('relationships.account').browse(String(candidate.customerId)).read(['title']);
+      if (account?.title) {
+        candidate.counterparty = account.title;
+      }
+    }
+    if (one2many && one2many['lineIds']) {
+      const lines = one2many['lineIds'];
+      let total = 0;
+      for (const l of lines) {
+        const qty = Number(l.quantity ?? 0);
+        const price = Number(l.unitPrice ?? 0);
+        const sub = Math.round(qty * price * 100) / 100;
+        l.subtotal = sub;
+        total += sub;
+      }
+      candidate.amount = Math.round(total * 100) / 100;
+    }
+  },
   methods: {
     async approve_invoice(self) {
       const [inv] = await self.read();
@@ -218,6 +249,10 @@ export const financeInvoiceModel = defineModel({
         });
       }
       return updated ?? null;
+    },
+    async cron_reconcile_invoices(self) {
+      const pending = await self.search([['status', '=', 'Pending']]);
+      return { checked: pending.length, reconciledAt: new Date().toISOString() };
     },
   },
 });

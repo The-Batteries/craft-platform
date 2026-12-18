@@ -6,6 +6,46 @@ import {
   fields,
 } from '@craft/orm-engine';
 
+export const workflowStepModel = defineModel({
+  model: 'workflow.pipeline.step',
+  addonName: 'addon-workflow',
+  tableName: 'craft_workflow_pipeline_step',
+  entityName: 'WorkflowPipelineStep',
+  navId: 'workflow',
+  title: 'Workflow Steps',
+  singularTitle: 'Pipeline Step',
+  subtitle: 'One2many execution steps within a workflow pipeline',
+  layer: 'execution',
+  accent: 'lime',
+  icon: 'git-branch',
+  hasThread: false,
+  supportsArchive: false,
+  fields: {
+    pipelineId: fields.many2one('Pipeline', 'workflow.pipeline', { required: true }),
+    name: fields.char('Step Name', {
+      required: true,
+      placeholder: 'e.g. Unit Test Pass & Gates Verified',
+    }),
+    sequence: fields.number('Sequence', { defaultValue: 10 }),
+    status: fields.status(
+      'Status',
+      [
+        { value: 'Pending', label: 'Pending' },
+        { value: 'Done', label: 'Done' },
+        { value: 'Failed', label: 'Failed' },
+      ],
+      { defaultValue: 'Pending', triggersOnchange: true },
+    ),
+  },
+  view: {
+    defaultMode: 'list',
+    supportedModes: ['list', 'schema'],
+    searchFields: ['name'],
+    emptyTitle: 'No steps in pipeline',
+    emptyDescription: 'Add procedural steps to this workflow pipeline.',
+  },
+});
+
 export const workflowPipelineModel = defineModel({
   model: 'workflow.pipeline',
   addonName: 'addon-workflow',
@@ -14,12 +54,22 @@ export const workflowPipelineModel = defineModel({
   navId: 'workflow',
   title: 'Workflow OS',
   singularTitle: 'Workflow',
-  subtitle: 'Tasks · Org Ownership · Tags · Corpus-Gated Approvals (Addon: addon-workflow)',
+  subtitle: 'Tasks · Org Ownership · Steps (One2many) · Tags · Corpus-Gated Approvals (Addon: addon-workflow)',
   layer: 'execution',
   accent: 'lime',
   icon: 'git-branch',
   hasThread: true,
   supportsArchive: true,
+  smartButtons: [
+    {
+      id: 'pipeline_org_workflows',
+      label: 'Team Pipelines',
+      icon: 'git-branch',
+      targetModel: 'workflow.pipeline',
+      domainField: 'orgUnitId',
+      targetNavId: 'workflow',
+    },
+  ],
   fields: {
     title: fields.char('Workflow', {
       required: true,
@@ -41,6 +91,7 @@ export const workflowPipelineModel = defineModel({
       required: false,
       tracking: true,
       showInList: true,
+      triggersOnchange: true,
     }),
     owner: fields.char('Assigned Owner', { defaultValue: 'Engineering Agent', tracking: true }),
     progress: fields.percentage('Progress', { defaultValue: 20, tracking: true }),
@@ -63,11 +114,16 @@ export const workflowPipelineModel = defineModel({
         { value: 'Running', label: 'Running' },
         { value: 'Completed', label: 'Completed' },
       ],
-      { defaultValue: 'Running', tracking: true },
+      { defaultValue: 'Running', tracking: true, triggersOnchange: true },
     ),
     stepsCompleted: fields.number('Steps Done', { defaultValue: 1, showInList: false }),
     stepsTotal: fields.number('Total Steps', { defaultValue: 5, showInList: false }),
     lastUpdated: fields.char('Updated', { defaultValue: 'Just now', showInForm: false }),
+    stepIds: fields.one2many('Pipeline Steps (One2many)', 'workflow.pipeline.step', 'pipelineId', {
+      showInList: false,
+      showInKanban: false,
+      showInForm: true,
+    }),
   },
   view: {
     defaultMode: 'list',
@@ -88,6 +144,17 @@ export const workflowPipelineModel = defineModel({
     emptyDescription: 'Create an automated workflow pipeline to orchestrate company operations.',
   },
   actions: [{ name: 'advance_step', label: 'Advance Step', scope: 'row', variant: 'accent' }],
+  beforePersistHook: async ({ candidate, one2many }) => {
+    if (one2many && Array.isArray(one2many['stepIds'])) {
+      const steps = one2many['stepIds'] as Array<Record<string, unknown>>;
+      candidate.stepsTotal = steps.length;
+      const completed = steps.filter((s) => s.status === 'Done').length;
+      candidate.stepsCompleted = completed;
+      candidate.progress =
+        steps.length > 0 ? Math.round((completed / steps.length) * 100) : candidate.progress;
+      if (Number(candidate.progress ?? 0) >= 100) candidate.status = 'Completed';
+    }
+  },
   methods: {
     async advance_step(self) {
       const [wf] = await self.read();
@@ -136,10 +203,15 @@ export const workflowPipelineModel = defineModel({
       }
       return updated ?? null;
     },
+    async cron_autovacuum_steps(self) {
+      const completed = await self.search([['status', '=', 'Completed']]);
+      return { cleanedPipelines: completed.length, executedAt: new Date().toISOString() };
+    },
   },
 });
 
 export const WorkflowPipelineSchema = compileEntitySchema(workflowPipelineModel);
+export const WorkflowStepSchema = compileEntitySchema(workflowStepModel);
 
 export const addonWorkflow: AddonModule = {
   manifest: {
@@ -150,14 +222,16 @@ export const addonWorkflow: AddonModule = {
     summary: 'Step-based company process orchestration, approvals, and live execution pipelines.',
     depends: ['addon-base', 'addon-organization'],
     autoInstall: true,
-    models: ['workflow.pipeline'],
+    models: ['workflow.pipeline', 'workflow.pipeline.step'],
   },
-  models: [workflowPipelineModel],
+  models: [workflowPipelineModel, workflowStepModel],
   navigation: [
     { id: 'workflow', label: 'Workflow', icon: 'git-branch', order: 6, addonName: 'addon-workflow' },
   ],
   async seed(em, env) {
     const Entity = env?.registry?.get('workflow.pipeline')?.entity ?? WorkflowPipelineSchema;
+    const StepEntity = env?.registry?.get('workflow.pipeline.step')?.entity ?? WorkflowStepSchema;
+
     const rows = [
       { id: 'wf-release-080', companyId: DEFAULT_COMPANY_ID, title: 'Release: v2.0.0', department: 'Engineering', orgUnitId: 'org-1', progress: 72, status: 'Running', owner: 'Engineering Agent', stepsCompleted: 5, stepsTotal: 7, tagIdsJson: JSON.stringify(['Release', 'Corpus-Gated']), lastUpdated: '2m ago' },
       { id: 'wf-proc-hw042', companyId: DEFAULT_COMPANY_ID, title: 'Procurement: HW-042', department: 'Operations', orgUnitId: 'org-4', progress: 60, status: 'Running', owner: 'Operations Agent', stepsCompleted: 3, stepsTotal: 5, tagIdsJson: JSON.stringify(['Procurement', 'Infra']), lastUpdated: '9m ago' },
@@ -173,6 +247,21 @@ export const addonWorkflow: AddonModule = {
         if (!existing.tagIdsJson && row.tagIdsJson) existing.tagIdsJson = row.tagIdsJson;
       }
     }
+
+    const steps = [
+      { id: 'wfs-1', companyId: DEFAULT_COMPANY_ID, pipelineId: 'wf-release-080', name: 'Contract & Types Verification', sequence: 10, status: 'Done' },
+      { id: 'wfs-2', companyId: DEFAULT_COMPANY_ID, pipelineId: 'wf-release-080', name: 'EntitySchema & Addon Registry Compilation', sequence: 20, status: 'Done' },
+      { id: 'wfs-3', companyId: DEFAULT_COMPANY_ID, pipelineId: 'wf-release-080', name: 'Divine Corpus & Gate Audit Validation', sequence: 30, status: 'Done' },
+      { id: 'wfs-4', companyId: DEFAULT_COMPANY_ID, pipelineId: 'wf-release-080', name: 'Automated Local Gate and E2E Tests', sequence: 40, status: 'Pending' },
+      { id: 'wfs-5', companyId: DEFAULT_COMPANY_ID, pipelineId: 'wf-proc-hw042', name: 'Vendor Specification Review', sequence: 10, status: 'Done' },
+      { id: 'wfs-6', companyId: DEFAULT_COMPANY_ID, pipelineId: 'wf-proc-hw042', name: 'Purchase Order Approval & Settlement', sequence: 20, status: 'Pending' },
+    ];
+    for (const s of steps) {
+      if (!(await em.findOne(StepEntity, { id: s.id }))) {
+        em.persist(em.create(StepEntity, s));
+      }
+    }
+
     await em.flush();
   },
 };

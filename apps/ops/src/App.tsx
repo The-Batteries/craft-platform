@@ -52,6 +52,8 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeSearchFilters, setActiveSearchFilters] = useState<string[]>([]);
   const [activeGroupBy, setActiveGroupBy] = useState('');
+  const [activeSortCol, setActiveSortCol] = useState('');
+  const [activeSortDir, setActiveSortDir] = useState<'asc' | 'desc'>('asc');
   const [pendingOpenRecord, setPendingOpenRecord] = useState<{
     model: string;
     id: string;
@@ -99,6 +101,16 @@ export default function App() {
   const refreshAuthStatus = useCallback(async () => {
     const status = await apiClient.getAuthStatus();
     setAuthStatus(status);
+    if (status.authenticated && status.user && status.env) {
+      setSession((prev) => prev ?? {
+        token: apiClient.getSessionToken() ?? '',
+        expiresAt: new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
+        user: status.user!,
+        env: status.env!,
+      });
+      apiClient.setActiveCompanyId(status.env.companyId);
+      setActiveOrgId(status.env.companyId);
+    }
   }, []);
 
   useEffect(() => {
@@ -119,6 +131,16 @@ export default function App() {
         const status = await apiClient.getAuthStatus();
         if (!cancelled) {
           setAuthStatus(status);
+          if (status.authenticated && status.user && status.env) {
+            setSession({
+              token: apiClient.getSessionToken() ?? '',
+              expiresAt: new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
+              user: status.user,
+              env: status.env,
+            });
+            apiClient.setActiveCompanyId(status.env.companyId);
+            setActiveOrgId(status.env.companyId);
+          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -162,12 +184,18 @@ export default function App() {
         search?: string;
         filters?: string[];
         groupBy?: string;
+        sortCol?: string;
+        sortDir?: 'asc' | 'desc';
       },
     ) => {
       const archivedFlag = opts?.archived ?? includeArchived;
       const searchStr = opts?.search ?? searchQuery;
       const filterNames = opts?.filters ?? activeSearchFilters;
       const groupByStr = opts?.groupBy ?? activeGroupBy;
+      const sortColStr = opts?.sortCol !== undefined ? opts.sortCol : activeSortCol;
+      const sortDirStr = opts?.sortDir !== undefined ? opts.sortDir : activeSortDir;
+      const order = sortColStr ? `${sortColStr} ${sortDirStr}` : undefined;
+
       const presets = bootstrap?.models[modelKey]?.view.searchFilters ?? [];
       const domain: DomainNode[] = [];
       for (const fname of filterNames) {
@@ -182,6 +210,7 @@ export default function App() {
           apiClient.webSearchRead(modelKey, {
             domain,
             search: searchStr,
+            order,
             groupBy: groupByStr || undefined,
             includeArchived: archivedFlag,
             limit: 200,
@@ -194,7 +223,7 @@ export default function App() {
         setRecordsLoading(false);
       }
     },
-    [includeArchived, searchQuery, activeSearchFilters, activeGroupBy, bootstrap],
+    [includeArchived, searchQuery, activeSearchFilters, activeGroupBy, activeSortCol, activeSortDir, bootstrap],
   );
 
   // Reset search facets when switching between models
@@ -202,6 +231,8 @@ export default function App() {
     setSearchQuery('');
     setActiveSearchFilters([]);
     setActiveGroupBy('');
+    setActiveSortCol('');
+    setActiveSortDir('asc');
     setRelationLabelMap({});
   }, [activeModelKey]);
 
@@ -245,6 +276,8 @@ export default function App() {
         search: searchQuery,
         filters: activeSearchFilters,
         groupBy: activeGroupBy,
+        sortCol: activeSortCol,
+        sortDir: activeSortDir,
       }).catch((err) => {
         setActionAlert(
           err instanceof Error ? err.message : 'Unable to load model records.',
@@ -259,6 +292,8 @@ export default function App() {
     searchQuery,
     activeSearchFilters,
     activeGroupBy,
+    activeSortCol,
+    activeSortDir,
     activeOrgId,
     refreshActiveModelRecords,
   ]);
@@ -766,6 +801,42 @@ export default function App() {
                 }
                 onScheduleActivity={(recId, input) =>
                   apiClient.scheduleActivity(activeModelMeta.model, recId, input).then(() => {})
+                }
+                sortColumn={activeSortCol}
+                sortDirection={activeSortDir}
+                onSortChange={(col, dir) => {
+                  setActiveSortCol(col);
+                  setActiveSortDir(dir);
+                }}
+                onNavigateSmartButton={(btn) => {
+                  if (btn.targetNavId) {
+                    setActiveNav(btn.targetNavId as NavSectionId);
+                  } else if (btn.targetModel && bootstrap.models[btn.targetModel]?.navId) {
+                    setActiveNav(bootstrap.models[btn.targetModel].navId as NavSectionId);
+                  }
+                }}
+                onUploadAttachment={async (model, recordId, file) => {
+                  const reader = new FileReader();
+                  const base64 = await new Promise<string>((resolve, reject) => {
+                    reader.onload = () => {
+                      const result = reader.result as string;
+                      const payload = result.split(',')[1] ?? '';
+                      resolve(payload);
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                  });
+                  await apiClient.uploadAttachment(model, recordId, {
+                    name: file.name,
+                    mimetype: file.type || 'application/octet-stream',
+                    contentBase64: base64,
+                  });
+                }}
+                onDownloadAttachment={(attId, filename) =>
+                  apiClient.downloadAttachment(attId, filename)
+                }
+                onDeleteAttachment={(attId) =>
+                  apiClient.deleteAttachment(attId).then(() => {})
                 }
                 onRunAction={(actionName, recordId, payload) =>
                   handleRunModelAction(

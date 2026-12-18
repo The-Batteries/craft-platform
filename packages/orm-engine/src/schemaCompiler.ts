@@ -61,6 +61,7 @@ export function compileModelMetadata(def: CraftModelDef): ModelMetadata {
       groupByOptions: def.view.groupByOptions ? [...def.view.groupByOptions] : undefined,
     },
     actions: (def.actions ?? []).map((a) => ({ ...a })),
+    smartButtons: def.smartButtons ? def.smartButtons.map((b) => ({ ...b })) : undefined,
   };
 }
 
@@ -122,6 +123,7 @@ export function compileEntitySchema(
 
   for (const field of fieldsToCompile) {
     if (field.type === 'one2many') continue;
+    if (field.related && !field.store) continue;
 
     const desc = descriptorLookup.get(field.name);
     if (field.type === 'many2many') {

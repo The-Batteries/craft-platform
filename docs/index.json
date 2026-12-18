@@ -1,14 +1,14 @@
 {
   "$schema": "../schemas/docs-index.schema.json",
   "schemaVersion": "1.0.0",
-  "generatedAt": "2026-12-18T02:47:55Z",
-  "totalDocs": 28,
+  "generatedAt": "2026-12-18T04:27:42Z",
+  "totalDocs": 29,
   "categories": {
     "agent-rule": 6,
     "agent-skill": 5,
     "agent-const": 1,
     "guide": 6,
-    "adr": 9,
+    "adr": 10,
     "architecture": 1
   },
   "entries": [
@@ -347,6 +347,22 @@
       "wordCount": 399,
       "sha256": "55c438614eab25731fec4795be691ac70825c766005825ddd66bad3319935745",
       "updatedAt": "2026-12-18T02:47:12Z"
+    },
+    {
+      "id": "docs-adr-adr-0010-unified-client-sdk-pure-orm-and-hardened-sessions",
+      "path": "docs/adr/ADR-0010-unified-client-sdk-pure-orm-and-hardened-sessions.md",
+      "title": "ADR-0010: Unified Client SDK, Pure ORM Relational Engine, and Hardened Sessions",
+      "category": "adr",
+      "summary": "Following the extraction of `@craft/orm-engine` and the migration of the seven domain addons in `ADR-0008`, an exhaustive architectural audit uncovered critical gaps:",
+      "headings": [
+        "Context",
+        "Decision",
+        "Consequences",
+        "References"
+      ],
+      "wordCount": 496,
+      "sha256": "984efe8b75fa7974fe27a584536ccf3345bfc6ceaf434b34e18d517928523d02",
+      "updatedAt": "2026-12-18T04:21:48Z"
     },
     {
       "id": "docs-architecture",

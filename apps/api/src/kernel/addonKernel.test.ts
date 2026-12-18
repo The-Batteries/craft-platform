@@ -20,7 +20,7 @@ test('AddonKernel boots all 7 addons with _inherit extensions, relational models
         meta.loadOrder.indexOf('addon-finance') <
           meta.loadOrder.indexOf('addon-intelligence'),
     );
-    assert.equal(Object.keys(meta.models).length, 11);
+    assert.equal(Object.keys(meta.models).length, 12);
 
     // Cross-addon _inherit: addon-intelligence merged corpusRiskLevel onto finance.invoice
     const invoiceFields = meta.models['finance.invoice'].fields.map((f) => f.name);

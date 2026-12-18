@@ -53,6 +53,13 @@
       "sourceGlob": "packages/orm-engine/src",
       "forbiddenImports": ["react", "react-dom", "express", "@craft/ui", "@craft/api", "@craft/addon-", "@craft/design-tokens"],
       "severity": "error"
+    },
+    {
+      "id": "BR-008",
+      "description": "packages/sdk must stay pure client library depending only on @craft/contract, never MikroORM, Express, UI, or addons",
+      "sourceGlob": "packages/sdk/src",
+      "forbiddenImports": ["@mikro-orm/", "express", "@craft/addon-", "@craft/orm-engine", "@craft/ui", "@craft/api"],
+      "severity": "error"
     }
   ],
   "requiredRootFiles": [
@@ -64,6 +71,8 @@
     "governance/policy.json",
     "packages/orm-engine/package.json",
     "packages/orm-engine/src/index.ts",
+    "packages/sdk/package.json",
+    "packages/sdk/src/index.ts",
     "schemas/plan.schema.json",
     "schemas/task.schema.json",
     "schemas/corpus-scoring.schema.json",

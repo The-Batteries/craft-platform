@@ -193,6 +193,7 @@ export interface IrAttachmentRecord {
   mimetype: string;
   fileSize: number;
   checksum: string;
+  contentBase64?: string;
   companyId: string;
   createDate: string;
 }
@@ -208,6 +209,7 @@ export const IrAttachmentSchema = new EntitySchema<IrAttachmentRecord>({
     mimetype: { type: 'string' },
     fileSize: { type: 'number' },
     checksum: { type: 'string' },
+    contentBase64: { type: 'string', nullable: true },
     companyId: { type: 'string' },
     createDate: { type: 'string' },
   },

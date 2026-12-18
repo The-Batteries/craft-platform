@@ -146,6 +146,29 @@ export class CraftEnv {
     return new CraftRecordset(this, modelName, []);
   }
 
+  /**
+   * Odoo `env.ref('module.xml_id')` helper resolving external identifiers via `ir_model_data`.
+   */
+  async ref(xmlId: string): Promise<CraftRecordset | null> {
+    if (!this.em || !this.registry) {
+      throw new Error(`Cannot resolve xmlId "${xmlId}": CraftEnv lacks EntityManager/registry.`);
+    }
+    const irModelDataSchema = this.registry.getSystemSchemas().irModelData;
+    if (!irModelDataSchema) {
+      throw new Error('irModelData schema is not configured on CraftModelRegistry.');
+    }
+    const parts = xmlId.split('.');
+    const where =
+      parts.length >= 2
+        ? { module: parts[0], name: parts.slice(1).join('.') }
+        : { name: xmlId };
+    const row = (await this.em.findOne(irModelDataSchema, where)) as
+      | { model?: string; resId?: string }
+      | null;
+    if (!row || !row.model || !row.resId) return null;
+    return this.model(row.model).browse(row.resId);
+  }
+
   toDto(): CraftEnvDto {
     return {
       uid: this.uid,

@@ -7,6 +7,7 @@ import {
   ReadGroupRequest,
   ReadGroupResponse,
   RelationOptionDto,
+  SmartButtonCountDto,
   validateRecordPayload,
   WebSearchReadRequest,
   WebSearchReadResponse,
@@ -24,7 +25,7 @@ import {
   RelationCommandInput,
 } from './command';
 import type { CraftEnv } from './craftEnv';
-import { matchesDomain } from './domainCompiler';
+import { compileDomainToMikroFilter, matchesDomain } from './domainCompiler';
 import { composeMroMethod } from './registry';
 import {
   checkModelAcl,
@@ -167,6 +168,125 @@ export class CraftRecordset {
     );
   }
 
+  private async runInTx<T>(
+    fn: (txEm: EntityManager, txEnv: CraftEnv) => Promise<T>,
+  ): Promise<T> {
+    const { em } = this.requireContext();
+    return fn(em, this.env);
+  }
+
+  private getNonPushdownFields(binding: RegisteredModelBinding): Set<string> {
+    const set = new Set<string>();
+    const propNames = new Set<string>(
+      Object.keys(
+        ((binding.entity as unknown as { meta?: { properties?: Record<string, unknown> } }).meta
+          ?.properties ?? {}),
+      ),
+    );
+    for (const f of binding.metadata.fields) {
+      if (f.type === 'many2many' || f.type === 'one2many') {
+        set.add(f.name);
+      } else if (f.related && !f.store) {
+        set.add(f.name);
+      } else if (propNames.size > 0 && !propNames.has(f.name)) {
+        set.add(f.name);
+      }
+    }
+    return set;
+  }
+
+  private async hydrateRecordExtensions(
+    em: EntityManager,
+    binding: RegisteredModelBinding,
+    rows: Record<string, unknown>[],
+  ): Promise<Record<string, unknown>[]> {
+    if (rows.length === 0) return rows;
+    const registry = this.env.registry;
+    if (!registry) return rows;
+
+    const out = rows.map((r) => ({ ...r }));
+
+    // 1. Odoo `_inherits` delegation lookup
+    if (binding.metadata.inherits) {
+      for (const [parentModel, fkField] of Object.entries(binding.metadata.inherits)) {
+        const parentBinding = registry.get(parentModel);
+        if (!parentBinding) continue;
+        const parentIds = Array.from(
+          new Set(
+            out
+              .map((r) => r[fkField])
+              .filter((v): v is string => typeof v === 'string' && v.length > 0),
+          ),
+        );
+        if (parentIds.length === 0) continue;
+        const parents = await em.find(parentBinding.entity, {
+          id: { $in: parentIds },
+        } as any);
+        const parentMap = new Map<string, Record<string, unknown>>();
+        for (const p of parents) {
+          const obj = hydrateMany2manyFields(parentBinding.metadata.fields, {
+            ...(p as Record<string, unknown>),
+          });
+          parentMap.set(String(obj.id), obj);
+        }
+        for (const row of out) {
+          const pid = row[fkField];
+          if (typeof pid !== 'string') continue;
+          const parentRow = parentMap.get(pid);
+          if (!parentRow) continue;
+          for (const pf of parentBinding.metadata.fields) {
+            if (row[pf.name] === undefined && parentRow[pf.name] !== undefined) {
+              row[pf.name] = parentRow[pf.name];
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Odoo `related="relField.propName"` hydration
+    const relatedFields = binding.metadata.fields.filter((f) => Boolean(f.related));
+    for (const relField of relatedFields) {
+      const expr = relField.related!;
+      const dotIdx = expr.indexOf('.');
+      if (dotIdx <= 0) continue;
+      const fkName = expr.slice(0, dotIdx);
+      const targetProp = expr.slice(dotIdx + 1);
+      const fkMeta = binding.metadata.fields.find((f) => f.name === fkName);
+      if (!fkMeta?.relation) continue;
+      const targetBinding = registry.get(fkMeta.relation);
+      if (!targetBinding) continue;
+
+      const targetIds = Array.from(
+        new Set(
+          out
+            .map((r) => r[fkName])
+            .filter((v): v is string => typeof v === 'string' && v.length > 0),
+        ),
+      );
+      if (targetIds.length === 0) continue;
+      const targets = await em.find(targetBinding.entity, {
+        id: { $in: targetIds },
+      } as any);
+      const targetMap = new Map<string, Record<string, unknown>>();
+      for (const t of targets) {
+        const obj = hydrateMany2manyFields(targetBinding.metadata.fields, {
+          ...(t as Record<string, unknown>),
+        });
+        targetMap.set(String(obj.id), obj);
+      }
+      for (const row of out) {
+        const tid = row[fkName];
+        if (typeof tid !== 'string') continue;
+        const targetObj = targetMap.get(tid);
+        if (targetObj && targetObj[targetProp] !== undefined) {
+          row[relField.name] = targetObj[targetProp];
+        }
+      }
+    }
+
+    return out;
+  }
+
   async resolveRelationOptions(): Promise<Record<string, RelationOptionDto[]>> {
     const { em, binding } = this.requireContext();
     const registry = this.env.registry!;
@@ -179,16 +299,15 @@ export class CraftRecordset {
         const targetBinding = registry.get(field.relation);
         if (!targetBinding) continue;
 
-        const filter = targetBinding.filter ? { ...targetBinding.filter } : {};
-        const rows = await em.find(targetBinding.entity, filter);
-        const scoped = rows
-          .map((r) => ({ ...(r as Record<string, unknown>) }))
-          .filter((r) =>
-            targetBinding.companyScoped && r.companyId
-              ? String(r.companyId) === this.env.companyId
-              : true,
-          )
-          .filter((r) => r.active !== false);
+        const where: Record<string, unknown> = {
+          ...(targetBinding.filter ?? {}),
+          active: true,
+        };
+        if (targetBinding.companyScoped) {
+          where.companyId = this.env.companyId;
+        }
+        const rows = await em.find(targetBinding.entity, where as any);
+        const scoped = rows.map((r) => ({ ...(r as Record<string, unknown>) }));
 
         relations[field.name] = scoped.map((r) => ({
           id: String(r.id),
@@ -206,6 +325,35 @@ export class CraftRecordset {
     return relations;
   }
 
+  async computeSmartButtons(record: Record<string, unknown>): Promise<SmartButtonCountDto[]> {
+    const buttons = this.requireContext().binding.metadata.smartButtons ?? [];
+    if (buttons.length === 0 || record.id === undefined) return [];
+
+    const results: SmartButtonCountDto[] = [];
+    for (const btn of buttons) {
+      let count = 0;
+      try {
+        if (this.env.registry?.has(btn.targetModel)) {
+          count = await this.env
+            .model(btn.targetModel)
+            .searchCount([[btn.domainField, '=', String(record.id)]]);
+        }
+      } catch {
+        count = 0;
+      }
+      results.push({
+        id: btn.id,
+        label: btn.label,
+        icon: btn.icon,
+        targetModel: btn.targetModel,
+        domainField: btn.domainField,
+        targetNavId: btn.targetNavId,
+        count,
+      });
+    }
+    return results;
+  }
+
   async webSearchRead(req: WebSearchReadRequest = {}): Promise<WebSearchReadResponse> {
     const { em, binding } = this.requireContext();
     const schemas = this.env.registry!.getSystemSchemas();
@@ -213,6 +361,136 @@ export class CraftRecordset {
     await checkModelAcl(em, this.env, this.model, 'read', schemas);
     const rules = await getApplicableRules(em, this.env, this.model, 'read', schemas);
 
+    const allowed = new Set<string>([
+      'id',
+      'companyId',
+      'active',
+      'createUid',
+      'writeUid',
+      ...binding.metadata.fields.map((f) => f.name),
+    ]);
+    const nonPushdownFields = this.getNonPushdownFields(binding);
+    const qRaw = (req.search ?? '').trim();
+    const qLower = qRaw.toLowerCase();
+
+    const offset = req.offset ?? 0;
+    const limit = req.limit ?? 100;
+
+    // Parse optional sort order
+    let orderField = '';
+    let orderDesc = false;
+    if (req.order) {
+      const [fieldRaw, dirRaw] = req.order.trim().split(/\s+/);
+      if (fieldRaw && /^[a-zA-Z0-9_]+$/.test(fieldRaw) && allowed.has(fieldRaw)) {
+        orderField = fieldRaw;
+        orderDesc = dirRaw?.toLowerCase() === 'desc';
+      }
+    }
+
+    // Attempt Pure-ORM MikroORM FilterQuery Pushdown (no raw SQL)
+    let canPushdown = !req.groupBy;
+    const whereClauses: Record<string, unknown>[] = [];
+    if (binding.filter && Object.keys(binding.filter).length > 0) {
+      whereClauses.push({ ...binding.filter });
+    }
+    if (this.env.su && binding.companyScoped) {
+      whereClauses.push({ companyId: this.env.companyId });
+    }
+    if (!req.includeArchived) {
+      whereClauses.push({ active: true });
+    }
+
+    if (canPushdown) {
+      for (const rule of rules) {
+        if (rule.model === '*' && !binding.companyScoped) continue;
+        let parsedRuleDomain: unknown[] = [];
+        try {
+          const parsed = JSON.parse(rule.domainJson);
+          if (Array.isArray(parsed)) parsedRuleDomain = parsed;
+        } catch {
+          canPushdown = false;
+          break;
+        }
+        const compiled = compileDomainToMikroFilter(parsedRuleDomain, {
+          nonPushdownFields,
+          env: this.env,
+        });
+        if (!compiled.pushdown) {
+          canPushdown = false;
+          break;
+        }
+        if (Object.keys(compiled.where).length > 0) {
+          whereClauses.push(compiled.where);
+        }
+      }
+    }
+
+    if (canPushdown && req.domain && req.domain.length > 0) {
+      const compiledReq = compileDomainToMikroFilter(req.domain, {
+        allowedFields: allowed,
+        nonPushdownFields,
+        env: this.env,
+      });
+      if (!compiledReq.pushdown) {
+        canPushdown = false;
+      } else if (Object.keys(compiledReq.where).length > 0) {
+        whereClauses.push(compiledReq.where);
+      }
+    }
+
+    if (canPushdown && qRaw) {
+      const searchFields = binding.metadata.view.searchFields;
+      if (
+        searchFields.length > 0 &&
+        !qRaw.includes('%') &&
+        !qRaw.includes('_') &&
+        searchFields.every((f) => !nonPushdownFields.has(f))
+      ) {
+        whereClauses.push({
+          $or: searchFields.map((f) => ({ [f]: { $like: `%${qRaw}%` } })),
+        });
+      } else if (searchFields.length > 0) {
+        canPushdown = false;
+      }
+    }
+
+    if (canPushdown && orderField && nonPushdownFields.has(orderField)) {
+      canPushdown = false;
+    }
+
+    const relationsMap: Record<string, Record<string, string>> = {};
+    const relationOptions = await this.resolveRelationOptions();
+    for (const [fieldName, opts] of Object.entries(relationOptions)) {
+      relationsMap[fieldName] = Object.fromEntries(opts.map((o) => [o.id, o.label]));
+    }
+
+    if (canPushdown) {
+      const mikroWhere =
+        whereClauses.length === 0
+          ? {}
+          : whereClauses.length === 1
+          ? whereClauses[0]
+          : { $and: whereClauses };
+      const [rawRows, total] = await em.findAndCount(binding.entity, mikroWhere as any, {
+        ...(orderField ? { orderBy: { [orderField]: orderDesc ? 'desc' : 'asc' } as any } : {}),
+        limit,
+        offset,
+      });
+      const baseHydrated = rawRows.map((r) =>
+        hydrateMany2manyFields(binding.metadata.fields, {
+          ...(r as Record<string, unknown>),
+        }),
+      );
+      const rows = await this.hydrateRecordExtensions(em, binding, baseHydrated);
+      return {
+        model: this.model,
+        length: total,
+        records: rows,
+        relations: relationsMap,
+      };
+    }
+
+    // In-memory AST fallback for many2many JSON filters, groupBy, dot-paths, or case-sensitive `like`
     const baseFilter = binding.filter ? { ...binding.filter } : {};
     const rawRows = await em.find(binding.entity, baseFilter);
     let rows = rawRows.map((r) =>
@@ -229,50 +507,33 @@ export class CraftRecordset {
       rows = rows.filter((r) => r.active !== false);
     }
 
+    rows = await this.hydrateRecordExtensions(em, binding, rows);
+
     if (req.domain && req.domain.length > 0) {
-      const allowed = new Set<string>([
-        'id',
-        'companyId',
-        'active',
-        'createUid',
-        'writeUid',
-        ...binding.metadata.fields.map((f) => f.name),
-      ]);
       rows = rows.filter((r) =>
         matchesDomain(r, req.domain!, { allowedFields: allowed, env: this.env }),
       );
     }
 
-    const q = (req.search ?? '').trim().toLowerCase();
-    if (q) {
+    if (qLower) {
       rows = rows.filter((r) =>
         binding.metadata.view.searchFields.some((f) =>
-          String(r[f] ?? '').toLowerCase().includes(q),
+          String(r[f] ?? '').toLowerCase().includes(qLower),
         ),
       );
     }
 
-    if (req.order) {
-      const [field, dirRaw] = req.order.trim().split(/\s+/);
-      const desc = dirRaw?.toLowerCase() === 'desc';
-      if (field && /^[a-zA-Z0-9_]+$/.test(field)) {
-        rows.sort((a, b) => {
-          const av = a[field];
-          const bv = b[field];
-          if (typeof av === 'number' && typeof bv === 'number') {
-            return desc ? bv - av : av - bv;
-          }
-          return desc
-            ? String(bv ?? '').localeCompare(String(av ?? ''))
-            : String(av ?? '').localeCompare(String(bv ?? ''));
-        });
-      }
-    }
-
-    const relationsMap: Record<string, Record<string, string>> = {};
-    const relationOptions = await this.resolveRelationOptions();
-    for (const [fieldName, opts] of Object.entries(relationOptions)) {
-      relationsMap[fieldName] = Object.fromEntries(opts.map((o) => [o.id, o.label]));
+    if (orderField) {
+      rows.sort((a, b) => {
+        const av = a[orderField];
+        const bv = b[orderField];
+        if (typeof av === 'number' && typeof bv === 'number') {
+          return orderDesc ? bv - av : av - bv;
+        }
+        return orderDesc
+          ? String(bv ?? '').localeCompare(String(av ?? ''))
+          : String(av ?? '').localeCompare(String(bv ?? ''));
+      });
     }
 
     let groups: WebSearchReadResponse['groups'];
@@ -297,8 +558,6 @@ export class CraftRecordset {
     }
 
     const total = rows.length;
-    const offset = req.offset ?? 0;
-    const limit = req.limit ?? 100;
     const paged = rows.slice(offset, offset + limit);
 
     return {
@@ -330,7 +589,7 @@ export class CraftRecordset {
     const res = await this.webSearchRead({
       domain,
       includeArchived: opts.includeArchived,
-      limit: 10000,
+      limit: 1,
     });
     return res.length;
   }
@@ -350,9 +609,11 @@ export class CraftRecordset {
           ...(binding.filter ?? {}),
         });
         if (!entity) continue;
-        rowObj = hydrateMany2manyFields(binding.metadata.fields, {
+        const baseObj = hydrateMany2manyFields(binding.metadata.fields, {
           ...(entity as Record<string, unknown>),
         });
+        const [hydrated] = await this.hydrateRecordExtensions(em, binding, [baseObj]);
+        rowObj = hydrated ?? baseObj;
         this._cache.set(id, rowObj);
       }
       if (!recordPassesRules(rowObj, rules, this.env, binding.companyScoped)) {
@@ -420,8 +681,8 @@ export class CraftRecordset {
     };
   }
 
-  private async nextSequence(code: string): Promise<string> {
-    const { em } = this.requireContext();
+  private async nextSequence(code: string, txEm?: EntityManager): Promise<string> {
+    const em = txEm ?? this.requireContext().em;
     const seqSchema = this.env.registry!.getSystemSchemas().irSequence;
     if (!seqSchema) {
       return `SEQ-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
@@ -442,17 +703,20 @@ export class CraftRecordset {
     return formatSequenceNumber(seq, currentNum);
   }
 
-  private async writeAuditAndChatter(input: {
-    binding: RegisteredModelBinding;
-    resId: string;
-    recordName: string;
-    method: 'create' | 'write' | 'unlink' | 'archive' | 'action';
-    before: Record<string, unknown> | null;
-    after: Record<string, unknown> | null;
-    subtype?: string;
-    note?: string;
-  }): Promise<void> {
-    const { em } = this.requireContext();
+  public async writeAuditAndChatter(
+    input: {
+      binding: RegisteredModelBinding;
+      resId: string;
+      recordName: string;
+      method: 'create' | 'write' | 'unlink' | 'archive' | 'action';
+      before: Record<string, unknown> | null;
+      after: Record<string, unknown> | null;
+      subtype?: string;
+      note?: string;
+    },
+    txEm?: EntityManager,
+  ): Promise<void> {
+    const em = txEm ?? this.requireContext().em;
     const schemas = this.env.registry!.getSystemSchemas();
     if (!schemas.irAuditLog || !schemas.irAuditLogLine) return;
 
@@ -597,217 +861,57 @@ export class CraftRecordset {
     rawValues: Record<string, unknown>,
     options: RecordsetWriteOptions = {},
   ): Promise<CraftRecordset> {
-    const { em, binding } = this.requireContext();
-    const schemas = this.env.registry!.getSystemSchemas();
-    await checkModelAcl(em, this.env, this.model, 'create', schemas);
-
-    const prepared = this.preprocessMany2manyCommands(binding.metadata.fields, rawValues);
-    const validation = validateRecordPayload(binding.metadata.fields, prepared, {
-      partial: false,
-    });
-    if (!validation.valid) {
-      const firstMsg = Object.values(validation.errors)[0] ?? 'Validation failed.';
-      throw new ValidationError(firstMsg, validation.errors);
-    }
-
-    const nowIso = new Date().toISOString();
-    const recordId =
-      typeof rawValues.id === 'string' && rawValues.id.trim()
-        ? rawValues.id.trim()
-        : `${this.model.split('.')[0]}-${crypto.randomUUID().slice(0, 8)}`;
-
-    const candidate: Record<string, unknown> = {
-      id: recordId,
-      ...(binding.defaultValues ?? {}),
-      ...validation.sanitized,
-      ...(options.internalValues ?? {}),
-      companyId: this.env.companyId,
-      active: true,
-      createUid: this.env.uid,
-      createDate: nowIso,
-      writeUid: this.env.uid,
-      writeDate: nowIso,
-    };
-
-    if (
-      binding.metadata.sequenceCode &&
-      (!candidate.code || String(candidate.code).trim() === '' || candidate.code === 'New')
-    ) {
-      candidate.code = await this.nextSequence(binding.metadata.sequenceCode);
-    }
-
-    const one2manyResult: Record<string, Record<string, unknown>[]> = {};
-    const pendingChildren: Array<{
-      schema: any;
-      rows: Record<string, unknown>[];
-    }> = [];
-
-    for (const field of binding.metadata.fields) {
-      if (field.type !== 'one2many' || !field.relation || !field.inverseName) continue;
-      const childBinding = this.env.registry!.get(field.relation);
-      if (!childBinding) continue;
-
-      const rawCmds =
-        options.one2many?.[field.name] ??
-        (Array.isArray(rawValues[field.name])
-          ? (rawValues[field.name] as RelationCommandInput[])
-          : []);
-      const cmds = normalizeRelationCommands(rawCmds);
-      const createdChildren: Record<string, unknown>[] = [];
-
-      for (const cmd of cmds) {
-        if (cmd.op === 'create' && cmd.values) {
-          const childVal = validateRecordPayload(childBinding.metadata.fields, {
-            ...cmd.values,
-            [field.inverseName]: recordId,
-          });
-          if (!childVal.valid) {
-            throw new ValidationError(
-              Object.values(childVal.errors)[0] ?? 'Child validation failed.',
-              childVal.errors,
-            );
-          }
-          const childId = `${field.relation.split('.')[0]}-ln-${crypto.randomUUID().slice(0, 8)}`;
-          const childRow: Record<string, unknown> = {
-            id: childId,
-            [field.inverseName]: recordId,
-            ...childVal.sanitized,
-            companyId: this.env.companyId,
-            active: true,
-            createUid: this.env.uid,
-            createDate: nowIso,
-            writeUid: this.env.uid,
-            writeDate: nowIso,
-          };
-          for (const chHook of childBinding.computeHooks) {
-            const patch = await chHook({ record: childRow, env: this.env, em });
-            if (patch) Object.assign(childRow, patch);
-          }
-          createdChildren.push(childRow);
-        }
-      }
-      one2manyResult[field.name] = createdChildren;
-      pendingChildren.push({ schema: childBinding.entity, rows: createdChildren });
-    }
-
-    for (const hook of binding.computeHooks) {
-      const primaryLines =
-        one2manyResult.lineIds ?? Object.values(one2manyResult)[0] ?? [];
-      const patch = await hook({
-        record: candidate,
-        lines: primaryLines,
-        env: this.env,
-        em,
-      });
-      if (patch) Object.assign(candidate, patch);
-    }
-
-    await this.runConstraints(binding, [candidate]);
-
-    if (options.beforePersist) {
-      await options.beforePersist({
-        candidate,
-        isCreate: true,
-        one2many: one2manyResult,
-      });
-    }
-
-    const persisted = applyMany2manyPersistence(binding.metadata.fields, candidate);
-    const createdEntity = em.create(binding.entity, persisted);
-    em.persist(createdEntity);
-
-    for (const batch of pendingChildren) {
-      for (const ch of batch.rows) {
-        em.persist(em.create(batch.schema, ch));
-      }
-    }
-
-    await em.flush();
-
-    const savedObj = hydrateMany2manyFields(binding.metadata.fields, {
-      ...(createdEntity as Record<string, unknown>),
-    });
-
-    if (!options.skipAudit) {
-      await this.writeAuditAndChatter({
-        binding,
-        resId: recordId,
-        recordName: extractRecordName(binding.metadata, savedObj),
-        method: 'create',
-        before: null,
-        after: savedObj,
-      });
-    }
-
-    const createdRs = new CraftRecordset(this.env, this.model, [recordId], [savedObj]);
-    createdRs._one2many.set(recordId, one2manyResult);
-    return createdRs;
-  }
-
-  async write(
-    rawValues: Record<string, unknown>,
-    options: RecordsetWriteOptions = {},
-  ): Promise<boolean> {
-    if (this.ids.length === 0) return true;
-    const { em, binding } = this.requireContext();
+    const { binding } = this.requireContext();
     const schemas = this.env.registry!.getSystemSchemas();
 
-    await checkModelAcl(em, this.env, this.model, 'write', schemas);
-    const rules = await getApplicableRules(em, this.env, this.model, 'write', schemas);
-    const nowIso = new Date().toISOString();
+    return this.runInTx(async (txEm, txEnv) => {
+      await checkModelAcl(txEm, txEnv, this.model, 'create', schemas);
 
-    for (const recordId of this.ids) {
-      const entity = await em.findOne(binding.entity, {
-        id: recordId,
-        ...(binding.filter ?? {}),
-      });
-      if (!entity) continue;
-
-      const entityObj = entity as Record<string, unknown>;
-      const beforeSnapshot = hydrateMany2manyFields(binding.metadata.fields, {
-        ...entityObj,
-      });
-      if (!recordPassesRules(beforeSnapshot, rules, this.env, binding.companyScoped)) {
-        throw new AccessDeniedError(
-          `Access denied by record rule on ${this.model} (${recordId}).`,
-        );
-      }
-
-      const prepared = this.preprocessMany2manyCommands(
-        binding.metadata.fields,
-        rawValues,
-        beforeSnapshot,
-      );
+      const prepared = this.preprocessMany2manyCommands(binding.metadata.fields, rawValues);
       const validation = validateRecordPayload(binding.metadata.fields, prepared, {
-        partial: true,
+        partial: false,
       });
       if (!validation.valid) {
         const firstMsg = Object.values(validation.errors)[0] ?? 'Validation failed.';
         throw new ValidationError(firstMsg, validation.errors);
       }
 
+      const nowIso = new Date().toISOString();
+      const recordId =
+        typeof rawValues.id === 'string' && rawValues.id.trim()
+          ? rawValues.id.trim()
+          : `${this.model.split('.')[0]}-${crypto.randomUUID().slice(0, 8)}`;
+
       const candidate: Record<string, unknown> = {
-        ...beforeSnapshot,
+        id: recordId,
+        ...(binding.defaultValues ?? {}),
         ...validation.sanitized,
         ...(options.internalValues ?? {}),
-        writeUid: this.env.uid,
+        companyId: txEnv.companyId,
+        active: true,
+        createUid: txEnv.uid,
+        createDate: nowIso,
+        writeUid: txEnv.uid,
         writeDate: nowIso,
       };
 
+      if (
+        binding.metadata.sequenceCode &&
+        (!candidate.code || String(candidate.code).trim() === '' || candidate.code === 'New')
+      ) {
+        candidate.code = await this.nextSequence(binding.metadata.sequenceCode, txEm);
+      }
+
       const one2manyResult: Record<string, Record<string, unknown>[]> = {};
+      const pendingChildren: Array<{
+        schema: any;
+        rows: Record<string, unknown>[];
+      }> = [];
+
       for (const field of binding.metadata.fields) {
         if (field.type !== 'one2many' || !field.relation || !field.inverseName) continue;
-        const childBinding = this.env.registry!.get(field.relation);
+        const childBinding = txEnv.registry!.get(field.relation);
         if (!childBinding) continue;
-
-        const existingChildren = await em.find(childBinding.entity, {
-          [field.inverseName]: recordId,
-        });
-        const currentMap = new Map<string, Record<string, unknown>>();
-        for (const ch of existingChildren) {
-          const obj = ch as Record<string, unknown>;
-          currentMap.set(String(obj.id), { ...obj });
-        }
 
         const rawCmds =
           options.one2many?.[field.name] ??
@@ -815,49 +919,10 @@ export class CraftRecordset {
             ? (rawValues[field.name] as RelationCommandInput[])
             : []);
         const cmds = normalizeRelationCommands(rawCmds);
+        const createdChildren: Record<string, unknown>[] = [];
 
         for (const cmd of cmds) {
-          if ((cmd.op === 'delete' || cmd.op === 'unlink') && cmd.id) {
-            const found = existingChildren.find(
-              (c) => String((c as { id: string }).id) === cmd.id,
-            );
-            if (found) em.remove(found);
-            currentMap.delete(cmd.id);
-          } else if (cmd.op === 'clear') {
-            for (const found of existingChildren) em.remove(found);
-            currentMap.clear();
-          } else if (cmd.op === 'update' && cmd.id && cmd.values) {
-            const childVal = validateRecordPayload(
-              childBinding.metadata.fields,
-              { ...cmd.values, [field.inverseName]: recordId },
-              { partial: true },
-            );
-            if (!childVal.valid) {
-              throw new ValidationError(
-                Object.values(childVal.errors)[0] ?? 'Child validation failed.',
-                childVal.errors,
-              );
-            }
-            const mergedChild: Record<string, unknown> = {
-              ...(currentMap.get(cmd.id) ?? {}),
-              ...childVal.sanitized,
-              writeUid: this.env.uid,
-              writeDate: nowIso,
-            };
-            for (const chHook of childBinding.computeHooks) {
-              const patch = await chHook({ record: mergedChild, env: this.env, em });
-              if (patch) Object.assign(mergedChild, patch);
-            }
-            currentMap.set(cmd.id, mergedChild);
-            const foundEntity = existingChildren.find(
-              (c) => String((c as { id: string }).id) === cmd.id,
-            ) as Record<string, unknown> | undefined;
-            if (foundEntity) {
-              for (const [k, v] of Object.entries(mergedChild)) {
-                if (k !== 'id') foundEntity[k] = v;
-              }
-            }
-          } else if (cmd.op === 'create' && cmd.values) {
+          if (cmd.op === 'create' && cmd.values) {
             const childVal = validateRecordPayload(childBinding.metadata.fields, {
               ...cmd.values,
               [field.inverseName]: recordId,
@@ -868,27 +933,27 @@ export class CraftRecordset {
                 childVal.errors,
               );
             }
-            const newChildId = `${field.relation.split('.')[0]}-ln-${crypto.randomUUID().slice(0, 8)}`;
-            const newChild: Record<string, unknown> = {
-              id: newChildId,
+            const childId = `${field.relation.split('.')[0]}-ln-${crypto.randomUUID().slice(0, 8)}`;
+            const childRow: Record<string, unknown> = {
+              id: childId,
               [field.inverseName]: recordId,
               ...childVal.sanitized,
-              companyId: this.env.companyId,
+              companyId: txEnv.companyId,
               active: true,
-              createUid: this.env.uid,
+              createUid: txEnv.uid,
               createDate: nowIso,
-              writeUid: this.env.uid,
+              writeUid: txEnv.uid,
               writeDate: nowIso,
             };
             for (const chHook of childBinding.computeHooks) {
-              const patch = await chHook({ record: newChild, env: this.env, em });
-              if (patch) Object.assign(newChild, patch);
+              const patch = await chHook({ record: childRow, env: txEnv, em: txEm });
+              if (patch) Object.assign(childRow, patch);
             }
-            currentMap.set(newChildId, newChild);
-            em.persist(em.create(childBinding.entity, newChild));
+            createdChildren.push(childRow);
           }
         }
-        one2manyResult[field.name] = Array.from(currentMap.values());
+        one2manyResult[field.name] = createdChildren;
+        pendingChildren.push({ schema: childBinding.entity, rows: createdChildren });
       }
 
       for (const hook of binding.computeHooks) {
@@ -897,49 +962,299 @@ export class CraftRecordset {
         const patch = await hook({
           record: candidate,
           lines: primaryLines,
-          env: this.env,
-          em,
+          env: txEnv,
+          em: txEm,
         });
         if (patch) Object.assign(candidate, patch);
       }
 
       await this.runConstraints(binding, [candidate]);
 
+      for (const bpHook of binding.beforePersistHooks) {
+        await bpHook({
+          candidate,
+          isCreate: true,
+          one2many: one2manyResult,
+          beforeSnapshot: null,
+          env: txEnv,
+          em: txEm,
+        });
+      }
+
       if (options.beforePersist) {
         await options.beforePersist({
           candidate,
-          isCreate: false,
+          isCreate: true,
           one2many: one2manyResult,
         });
       }
 
       const persisted = applyMany2manyPersistence(binding.metadata.fields, candidate);
-      for (const [k, v] of Object.entries(persisted)) {
-        if (k !== 'id') {
-          entityObj[k] = v;
+      const createdEntity = txEm.create(binding.entity, persisted);
+      txEm.persist(createdEntity);
+
+      for (const batch of pendingChildren) {
+        for (const ch of batch.rows) {
+          txEm.persist(txEm.create(batch.schema, ch));
         }
       }
-      await em.flush();
 
-      const afterObj = hydrateMany2manyFields(binding.metadata.fields, {
-        ...entityObj,
+      await txEm.flush();
+
+      const savedObj = hydrateMany2manyFields(binding.metadata.fields, {
+        ...(createdEntity as Record<string, unknown>),
       });
-      this._cache.set(recordId, afterObj);
-      this._one2many.set(recordId, one2manyResult);
 
       if (!options.skipAudit) {
-        await this.writeAuditAndChatter({
-          binding,
-          resId: recordId,
-          recordName: extractRecordName(binding.metadata, afterObj),
-          method: 'write',
-          before: beforeSnapshot,
-          after: afterObj,
-        });
+        await this.writeAuditAndChatter(
+          {
+            binding,
+            resId: recordId,
+            recordName: extractRecordName(binding.metadata, savedObj),
+            method: 'create',
+            before: null,
+            after: savedObj,
+          },
+          txEm,
+        );
       }
-    }
 
-    return true;
+      const createdRs = new CraftRecordset(this.env, this.model, [recordId], [savedObj]);
+      createdRs._one2many.set(recordId, one2manyResult);
+      return createdRs;
+    });
+  }
+
+  async write(
+    rawValues: Record<string, unknown>,
+    options: RecordsetWriteOptions = {},
+  ): Promise<boolean> {
+    if (this.ids.length === 0) return true;
+    const { binding } = this.requireContext();
+    const schemas = this.env.registry!.getSystemSchemas();
+
+    return this.runInTx(async (txEm, txEnv) => {
+      await checkModelAcl(txEm, txEnv, this.model, 'write', schemas);
+      const rules = await getApplicableRules(txEm, txEnv, this.model, 'write', schemas);
+      const nowIso = new Date().toISOString();
+
+      for (const recordId of this.ids) {
+        const entity = await txEm.findOne(binding.entity, {
+          id: recordId,
+          ...(binding.filter ?? {}),
+        });
+        if (!entity) continue;
+
+        const entityObj = entity as Record<string, unknown>;
+        const beforeSnapshot = hydrateMany2manyFields(binding.metadata.fields, {
+          ...entityObj,
+        });
+        if (!recordPassesRules(beforeSnapshot, rules, txEnv, binding.companyScoped)) {
+          throw new AccessDeniedError(
+            `Access denied by record rule on ${this.model} (${recordId}).`,
+          );
+        }
+
+        const prepared = this.preprocessMany2manyCommands(
+          binding.metadata.fields,
+          rawValues,
+          beforeSnapshot,
+        );
+        const validation = validateRecordPayload(binding.metadata.fields, prepared, {
+          partial: true,
+        });
+        if (!validation.valid) {
+          const firstMsg = Object.values(validation.errors)[0] ?? 'Validation failed.';
+          throw new ValidationError(firstMsg, validation.errors);
+        }
+
+        const candidate: Record<string, unknown> = {
+          ...beforeSnapshot,
+          ...validation.sanitized,
+          ...(options.internalValues ?? {}),
+          writeUid: txEnv.uid,
+          writeDate: nowIso,
+        };
+
+        // Delegate updates to `_inherits` parent records if matching fields were provided
+        if (binding.metadata.inherits) {
+          for (const [parentModel, fkField] of Object.entries(binding.metadata.inherits)) {
+            const parentBinding = txEnv.registry?.get(parentModel);
+            const parentId = candidate[fkField];
+            if (!parentBinding || typeof parentId !== 'string') continue;
+            const parentPatch: Record<string, unknown> = {};
+            for (const pf of parentBinding.metadata.fields) {
+              if (Object.prototype.hasOwnProperty.call(rawValues, pf.name)) {
+                parentPatch[pf.name] = rawValues[pf.name];
+              }
+            }
+            if (Object.keys(parentPatch).length > 0) {
+              await txEnv.model(parentModel).browse(parentId).write(parentPatch);
+            }
+          }
+        }
+
+        const one2manyResult: Record<string, Record<string, unknown>[]> = {};
+        for (const field of binding.metadata.fields) {
+          if (field.type !== 'one2many' || !field.relation || !field.inverseName) continue;
+          const childBinding = txEnv.registry!.get(field.relation);
+          if (!childBinding) continue;
+
+          const existingChildren = await txEm.find(childBinding.entity, {
+            [field.inverseName]: recordId,
+          });
+          const currentMap = new Map<string, Record<string, unknown>>();
+          for (const ch of existingChildren) {
+            const obj = ch as Record<string, unknown>;
+            currentMap.set(String(obj.id), { ...obj });
+          }
+
+          const rawCmds =
+            options.one2many?.[field.name] ??
+            (Array.isArray(rawValues[field.name])
+              ? (rawValues[field.name] as RelationCommandInput[])
+              : []);
+          const cmds = normalizeRelationCommands(rawCmds);
+
+          for (const cmd of cmds) {
+            if ((cmd.op === 'delete' || cmd.op === 'unlink') && cmd.id) {
+              const found = existingChildren.find(
+                (c) => String((c as { id: string }).id) === cmd.id,
+              );
+              if (found) txEm.remove(found);
+              currentMap.delete(cmd.id);
+            } else if (cmd.op === 'clear') {
+              for (const found of existingChildren) txEm.remove(found);
+              currentMap.clear();
+            } else if (cmd.op === 'update' && cmd.id && cmd.values) {
+              const childVal = validateRecordPayload(
+                childBinding.metadata.fields,
+                { ...cmd.values, [field.inverseName]: recordId },
+                { partial: true },
+              );
+              if (!childVal.valid) {
+                throw new ValidationError(
+                  Object.values(childVal.errors)[0] ?? 'Child validation failed.',
+                  childVal.errors,
+                );
+              }
+              const mergedChild: Record<string, unknown> = {
+                ...(currentMap.get(cmd.id) ?? {}),
+                ...childVal.sanitized,
+                writeUid: txEnv.uid,
+                writeDate: nowIso,
+              };
+              for (const chHook of childBinding.computeHooks) {
+                const patch = await chHook({ record: mergedChild, env: txEnv, em: txEm });
+                if (patch) Object.assign(mergedChild, patch);
+              }
+              currentMap.set(cmd.id, mergedChild);
+              const foundEntity = existingChildren.find(
+                (c) => String((c as { id: string }).id) === cmd.id,
+              ) as Record<string, unknown> | undefined;
+              if (foundEntity) {
+                for (const [k, v] of Object.entries(mergedChild)) {
+                  if (k !== 'id') foundEntity[k] = v;
+                }
+              }
+            } else if (cmd.op === 'create' && cmd.values) {
+              const childVal = validateRecordPayload(childBinding.metadata.fields, {
+                ...cmd.values,
+                [field.inverseName]: recordId,
+              });
+              if (!childVal.valid) {
+                throw new ValidationError(
+                  Object.values(childVal.errors)[0] ?? 'Child validation failed.',
+                  childVal.errors,
+                );
+              }
+              const newChildId = `${field.relation.split('.')[0]}-ln-${crypto.randomUUID().slice(0, 8)}`;
+              const newChild: Record<string, unknown> = {
+                id: newChildId,
+                [field.inverseName]: recordId,
+                ...childVal.sanitized,
+                companyId: txEnv.companyId,
+                active: true,
+                createUid: txEnv.uid,
+                createDate: nowIso,
+                writeUid: txEnv.uid,
+                writeDate: nowIso,
+              };
+              for (const chHook of childBinding.computeHooks) {
+                const patch = await chHook({ record: newChild, env: txEnv, em: txEm });
+                if (patch) Object.assign(newChild, patch);
+              }
+              currentMap.set(newChildId, newChild);
+              txEm.persist(txEm.create(childBinding.entity, newChild));
+            }
+          }
+          one2manyResult[field.name] = Array.from(currentMap.values());
+        }
+
+        for (const hook of binding.computeHooks) {
+          const primaryLines =
+            one2manyResult.lineIds ?? Object.values(one2manyResult)[0] ?? [];
+          const patch = await hook({
+            record: candidate,
+            lines: primaryLines,
+            env: txEnv,
+            em: txEm,
+          });
+          if (patch) Object.assign(candidate, patch);
+        }
+
+        await this.runConstraints(binding, [candidate]);
+
+        for (const bpHook of binding.beforePersistHooks) {
+          await bpHook({
+            candidate,
+            isCreate: false,
+            one2many: one2manyResult,
+            beforeSnapshot,
+            env: txEnv,
+            em: txEm,
+          });
+        }
+
+        if (options.beforePersist) {
+          await options.beforePersist({
+            candidate,
+            isCreate: false,
+            one2many: one2manyResult,
+          });
+        }
+
+        const persisted = applyMany2manyPersistence(binding.metadata.fields, candidate);
+        for (const [k, v] of Object.entries(persisted)) {
+          if (k !== 'id') {
+            entityObj[k] = v;
+          }
+        }
+        await txEm.flush();
+
+        const afterObj = hydrateMany2manyFields(binding.metadata.fields, {
+          ...entityObj,
+        });
+        this._cache.set(recordId, afterObj);
+        this._one2many.set(recordId, one2manyResult);
+
+        if (!options.skipAudit) {
+          await this.writeAuditAndChatter(
+            {
+              binding,
+              resId: recordId,
+              recordName: extractRecordName(binding.metadata, afterObj),
+              method: 'write',
+              before: beforeSnapshot,
+              after: afterObj,
+            },
+            txEm,
+          );
+        }
+      }
+
+      return true;
+    });
   }
 
   async copy(overrides: Record<string, unknown> = {}): Promise<CraftRecordset> {
@@ -969,55 +1284,63 @@ export class CraftRecordset {
 
   async unlink(mode: 'unlink' | 'archive' = 'unlink'): Promise<string[]> {
     if (this.ids.length === 0) return [];
-    const { em, binding } = this.requireContext();
+    const { binding } = this.requireContext();
     const schemas = this.env.registry!.getSystemSchemas();
 
-    const op = mode === 'unlink' ? 'unlink' : 'write';
-    await checkModelAcl(em, this.env, this.model, op, schemas);
-    const rules = await getApplicableRules(em, this.env, this.model, op, schemas);
+    return this.runInTx(async (txEm, txEnv) => {
+      const op = mode === 'unlink' ? 'unlink' : 'write';
+      await checkModelAcl(txEm, txEnv, this.model, op, schemas);
+      const rules = await getApplicableRules(txEm, txEnv, this.model, op, schemas);
 
-    const processedIds: string[] = [];
-    for (const id of this.ids) {
-      const entity = await em.findOne(binding.entity, {
-        id,
-        ...(binding.filter ?? {}),
-      });
-      if (!entity) continue;
-      const obj = { ...(entity as Record<string, unknown>) };
-      if (!recordPassesRules(obj, rules, this.env, binding.companyScoped)) {
-        throw new AccessDeniedError(`Access denied on ${this.model} (${id}).`);
+      const processedIds: string[] = [];
+      for (const id of this.ids) {
+        const entity = await txEm.findOne(binding.entity, {
+          id,
+          ...(binding.filter ?? {}),
+        });
+        if (!entity) continue;
+        const obj = { ...(entity as Record<string, unknown>) };
+        if (!recordPassesRules(obj, rules, txEnv, binding.companyScoped)) {
+          throw new AccessDeniedError(`Access denied on ${this.model} (${id}).`);
+        }
+
+        const recordName = extractRecordName(binding.metadata, obj);
+        if (mode === 'unlink') {
+          txEm.remove(entity);
+          await txEm.flush();
+          await this.writeAuditAndChatter(
+            {
+              binding,
+              resId: id,
+              recordName,
+              method: 'unlink',
+              before: obj,
+              after: null,
+            },
+            txEm,
+          );
+        } else {
+          (entity as { active: boolean }).active = false;
+          (entity as { writeDate: string }).writeDate = new Date().toISOString();
+          (entity as { writeUid: string }).writeUid = txEnv.uid;
+          await txEm.flush();
+          await this.writeAuditAndChatter(
+            {
+              binding,
+              resId: id,
+              recordName,
+              method: 'archive',
+              before: obj,
+              after: { ...obj, active: false },
+            },
+            txEm,
+          );
+        }
+        processedIds.push(id);
       }
 
-      const recordName = extractRecordName(binding.metadata, obj);
-      if (mode === 'unlink') {
-        em.remove(entity);
-        await em.flush();
-        await this.writeAuditAndChatter({
-          binding,
-          resId: id,
-          recordName,
-          method: 'unlink',
-          before: obj,
-          after: null,
-        });
-      } else {
-        (entity as { active: boolean }).active = false;
-        (entity as { writeDate: string }).writeDate = new Date().toISOString();
-        (entity as { writeUid: string }).writeUid = this.env.uid;
-        await em.flush();
-        await this.writeAuditAndChatter({
-          binding,
-          resId: id,
-          recordName,
-          method: 'archive',
-          before: obj,
-          after: { ...obj, active: false },
-        });
-      }
-      processedIds.push(id);
-    }
-
-    return processedIds;
+      return processedIds;
+    });
   }
 
   async archive(): Promise<string[]> {

@@ -11,11 +11,14 @@ import {
   AuthClaimAdminInputSchema,
   AuthDemoLoginInputSchema,
   AuthLoginInputSchema,
+  AttachmentUploadInputSchema,
   ChatterPostInputSchema,
   CorpusSearchQuerySchema,
   DecisionAuditQuerySchema,
   FieldAuditQuerySchema,
   GateRunInputSchema,
+  IrRuleCreateInputSchema,
+  IrRuleUpdateInputSchema,
   ModelActionInputSchema,
   OnchangeInputSchema,
   ReadGroupInputSchema,
@@ -40,11 +43,13 @@ import {
 import { serializeFieldAuditsCsv } from './kernel/OrmEngine';
 import { serializeDecisionAuditsCsv } from './services/corpusRuntimeGate';
 import { GeminiAgentError } from './services/geminiAgentRunner';
+import { governanceService } from './services/governanceService';
 import {
-  buildEnterpriseOverview,
-  buildWorkspaceCorpusOverview,
-  runFastGovernanceGate,
-} from '../../../tools/lib/governanceEngine';
+  AUTH_COOKIE_NAME,
+  clearAuthCookie,
+  parseCookies,
+  setAuthCookie,
+} from './services/authSessionService';
 
 interface AuthedRequest extends Request {
   craftEnv?: CraftEnv;
@@ -72,6 +77,11 @@ function createRateGuard(maxPerMinute: number) {
   return (req: Request, res: Response, next: NextFunction) => {
     const key = req.ip || 'local';
     const now = Date.now();
+    if (buckets.size > 1000) {
+      for (const [k, v] of buckets.entries()) {
+        if (v.resetAt <= now) buckets.delete(k);
+      }
+    }
     const entry = buckets.get(key);
     if (!entry || entry.resetAt <= now) {
       buckets.set(key, { count: 1, resetAt: now + 60_000 });
@@ -92,13 +102,14 @@ function validateIdParam(value: string): boolean {
 export function createApiRouter(kernel: AddonKernel): express.Router {
   const router = express.Router();
   const writeRateGuard = createRateGuard(120);
+  const authRateGuard = createRateGuard(20);
 
   router.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
 
-  router.use(express.json({ limit: '256kb' }));
+  router.use(express.json({ limit: '5mb' }));
 
   // -------------------- Public Auth & Health Routes --------------------
 
@@ -114,7 +125,13 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
 
   router.get('/auth/status', async (req, res) => {
     try {
-      const authHeader = req.header('authorization') ?? undefined;
+      let authHeader = req.header('authorization') ?? undefined;
+      if (!authHeader && req.headers.cookie) {
+        const cookies = parseCookies(req.headers.cookie);
+        if (cookies[AUTH_COOKIE_NAME]) {
+          authHeader = cookies[AUTH_COOKIE_NAME];
+        }
+      }
       const companyId = req.header('x-craft-company-id') ?? undefined;
       ok(res, await kernel.getAuthStatus(authHeader, companyId));
     } catch (err) {
@@ -123,7 +140,7 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
     }
   });
 
-  router.post('/auth/claim-admin', writeRateGuard, async (req, res) => {
+  router.post('/auth/claim-admin', authRateGuard, async (req, res) => {
     const parsed = AuthClaimAdminInputSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return fail(
@@ -134,7 +151,10 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
       );
     }
     try {
-      ok(res, await kernel.claimInitialAdmin(parsed.data), 201);
+      const isSecure = Boolean(req.secure || req.header('x-forwarded-proto') === 'https');
+      const session = await kernel.claimInitialAdmin(parsed.data);
+      setAuthCookie(res, session.token, isSecure);
+      ok(res, session, 201);
     } catch (err) {
       if (err instanceof AuthError) {
         return fail(res, err.status, err.code, err.message);
@@ -144,13 +164,16 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
     }
   });
 
-  router.post('/auth/login', writeRateGuard, async (req, res) => {
+  router.post('/auth/login', authRateGuard, async (req, res) => {
     const parsed = AuthLoginInputSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return fail(res, 400, 'VALIDATION_FAILED', 'Valid login and password are required.');
     }
     try {
-      ok(res, await kernel.login(parsed.data));
+      const isSecure = Boolean(req.secure || req.header('x-forwarded-proto') === 'https');
+      const session = await kernel.login(parsed.data);
+      setAuthCookie(res, session.token, isSecure);
+      ok(res, session);
     } catch (err) {
       if (err instanceof AuthError) {
         return fail(res, err.status, err.code, err.message);
@@ -160,13 +183,16 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
     }
   });
 
-  router.post('/auth/demo-login', writeRateGuard, async (req, res) => {
+  router.post('/auth/demo-login', authRateGuard, async (req, res) => {
     const parsed = AuthDemoLoginInputSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return fail(res, 400, 'VALIDATION_FAILED', 'Invalid demo account selection.');
     }
     try {
-      ok(res, await kernel.demoLogin(parsed.data));
+      const isSecure = Boolean(req.secure || req.header('x-forwarded-proto') === 'https');
+      const session = await kernel.demoLogin(parsed.data);
+      setAuthCookie(res, session.token, isSecure);
+      ok(res, session);
     } catch (err) {
       if (err instanceof AuthError) {
         return fail(res, err.status, err.code, err.message);
@@ -177,7 +203,16 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
   });
 
   router.post('/auth/logout', (req, res) => {
-    kernel.logout(req.header('authorization') ?? undefined);
+    let authHeader = req.header('authorization') ?? undefined;
+    if (!authHeader && req.headers.cookie) {
+      const cookies = parseCookies(req.headers.cookie);
+      if (cookies[AUTH_COOKIE_NAME]) {
+        authHeader = cookies[AUTH_COOKIE_NAME];
+      }
+    }
+    kernel.logout(authHeader);
+    const isSecure = Boolean(req.secure || req.header('x-forwarded-proto') === 'https');
+    clearAuthCookie(res, isSecure);
     ok(res, { signedOut: true });
   });
 
@@ -185,12 +220,33 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
 
   const requireAuth = async (req: AuthedRequest, res: Response, next: NextFunction) => {
     try {
-      const authHeader = req.header('authorization') ?? '';
+      let rawToken = req.header('authorization') ?? '';
+      if (!rawToken && req.headers.cookie) {
+        const cookies = parseCookies(req.headers.cookie);
+        if (cookies[AUTH_COOKIE_NAME]) {
+          rawToken = cookies[AUTH_COOKIE_NAME];
+        }
+      }
       const requestedCompany = req.header('x-craft-company-id') ?? undefined;
       if (requestedCompany && !validateIdParam(requestedCompany)) {
         return fail(res, 400, 'INVALID_COMPANY_ID', 'Invalid X-Craft-Company-Id header.');
       }
-      req.craftEnv = await kernel.authenticateRequest(authHeader, requestedCompany);
+
+      // CSRF check if using cookie-based auth on mutating requests
+      const isCookieAuth = !req.header('authorization') && Boolean(req.headers.cookie);
+      if (isCookieAuth && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) {
+        const clientHeader = req.header('x-craft-client') ?? '';
+        const origin = req.header('origin') ?? '';
+        const host = req.header('host') ?? '';
+        const isClientValid = clientHeader.startsWith('craft-sdk/');
+        const isOriginValid =
+          origin && (origin.includes(host) || origin.includes('localhost') || origin.includes('127.0.0.1'));
+        if (!isClientValid && !isOriginValid) {
+          return fail(res, 403, 'CSRF_BLOCKED', 'Cross-site request blocked: missing valid client header or origin.');
+        }
+      }
+
+      req.craftEnv = await kernel.authenticateRequest(rawToken, requestedCompany);
       next();
     } catch (err) {
       if (err instanceof AuthError) {
@@ -486,6 +542,108 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
       }
     },
   );
+
+  // -------------------- Relational Attachments (Pure ORM) --------------------
+
+  router.post(
+    '/orm/:model/records/:id/attachments',
+    writeRateGuard,
+    async (req: AuthedRequest, res) => {
+      const { model, id } = req.params;
+      if (!validateIdParam(model) || !validateIdParam(id) || !kernel.getModelMetadata(model)) {
+        return fail(res, 400, 'INVALID_IDENTIFIER', 'Invalid model or record identifier.');
+      }
+      const parsed = AttachmentUploadInputSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return fail(
+          res,
+          400,
+          'VALIDATION_FAILED',
+          parsed.error.issues[0]?.message ?? 'Invalid attachment upload payload.',
+        );
+      }
+      try {
+        ok(
+          res,
+          await kernel.uploadAttachment(req.craftEnv!, model, id, {
+            name: parsed.data.name,
+            mimetype: parsed.data.mimetype,
+            contentBase64: parsed.data.dataBase64,
+          }),
+          201,
+        );
+      } catch (err: any) {
+        if (err instanceof AccessDeniedError) {
+          return fail(res, 403, 'ACCESS_DENIED', err.message);
+        }
+        if (err?.name === 'ValidationError') {
+          return fail(res, 400, 'VALIDATION_FAILED', err.message);
+        }
+        console.error('[api] attachment upload error:', err);
+        fail(res, 500, 'INTERNAL_ERROR', 'Unable to upload attachment.');
+      }
+    },
+  );
+
+  router.get('/orm/:model/records/:id/attachments', async (req: AuthedRequest, res) => {
+    const { model, id } = req.params;
+    if (!validateIdParam(model) || !validateIdParam(id) || !kernel.getModelMetadata(model)) {
+      return fail(res, 400, 'INVALID_IDENTIFIER', 'Invalid model or record identifier.');
+    }
+    try {
+      ok(res, await kernel.listAttachments(req.craftEnv!, model, id));
+    } catch (err: any) {
+      if (err instanceof AccessDeniedError) {
+        return fail(res, 403, 'ACCESS_DENIED', err.message);
+      }
+      console.error('[api] list attachments error:', err);
+      fail(res, 500, 'INTERNAL_ERROR', 'Unable to list record attachments.');
+    }
+  });
+
+  router.get('/attachments/:id/download', async (req: AuthedRequest, res) => {
+    const { id } = req.params;
+    if (!validateIdParam(id)) {
+      return fail(res, 400, 'INVALID_IDENTIFIER', 'Invalid attachment identifier.');
+    }
+    try {
+      const { attachment, contentBase64 } = await kernel.getAttachmentContent(req.craftEnv!, id);
+      const buffer = Buffer.from(contentBase64, 'base64');
+      res.setHeader('Content-Type', attachment.mimetype);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${encodeURIComponent(attachment.name)}"`,
+      );
+      res.setHeader('Content-Length', String(buffer.length));
+      res.status(200).send(buffer);
+    } catch (err: any) {
+      if (err instanceof AccessDeniedError) {
+        return fail(res, 403, 'ACCESS_DENIED', err.message);
+      }
+      if (err?.message?.includes('not found')) {
+        return fail(res, 404, 'NOT_FOUND', err.message);
+      }
+      console.error('[api] download attachment error:', err);
+      fail(res, 500, 'INTERNAL_ERROR', 'Unable to download attachment.');
+    }
+  });
+
+  router.delete('/attachments/:id', writeRateGuard, async (req: AuthedRequest, res) => {
+    const { id } = req.params;
+    if (!validateIdParam(id)) {
+      return fail(res, 400, 'INVALID_IDENTIFIER', 'Invalid attachment identifier.');
+    }
+    try {
+      await kernel.deleteAttachment(req.craftEnv!, id);
+      ok(res, { deleted: true });
+    } catch (err: any) {
+      if (err instanceof AccessDeniedError) {
+        return fail(res, 403, 'ACCESS_DENIED', err.message);
+      }
+      console.error('[api] delete attachment error:', err);
+      fail(res, 500, 'INTERNAL_ERROR', 'Unable to delete attachment.');
+    }
+  });
 
   // -------------------- Legacy-Compatible REST Model Endpoints --------------------
 
@@ -985,6 +1143,67 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
     '/admin/rules',
     adminHandler(async (req, res) => ok(res, await kernel.listRules(req.craftEnv!))),
   );
+  router.post(
+    '/admin/rules',
+    writeRateGuard,
+    adminHandler(async (req, res) => {
+      const parsed = IrRuleCreateInputSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return fail(res, 400, 'VALIDATION_FAILED', parsed.error.issues[0]?.message ?? 'Invalid rule payload.');
+      }
+      ok(res, await kernel.createOrUpdateRule(req.craftEnv!, parsed.data), 201);
+    }),
+  );
+  router.patch(
+    '/admin/rules/:id',
+    writeRateGuard,
+    adminHandler(async (req, res) => {
+      if (!validateIdParam(req.params.id)) {
+        return fail(res, 400, 'INVALID_IDENTIFIER', 'Invalid rule identifier.');
+      }
+      const parsed = IrRuleUpdateInputSchema.safeParse({ ...(req.body ?? {}), id: req.params.id });
+      if (!parsed.success) {
+        return fail(res, 400, 'VALIDATION_FAILED', parsed.error.issues[0]?.message ?? 'Invalid rule payload.');
+      }
+      ok(res, await kernel.createOrUpdateRule(req.craftEnv!, parsed.data));
+    }),
+  );
+  router.delete(
+    '/admin/rules/:id',
+    writeRateGuard,
+    adminHandler(async (req, res) => {
+      if (!validateIdParam(req.params.id)) {
+        return fail(res, 400, 'INVALID_IDENTIFIER', 'Invalid rule identifier.');
+      }
+      await kernel.deleteRule(req.craftEnv!, req.params.id);
+      ok(res, { deleted: true });
+    }),
+  );
+  router.get(
+    '/admin/attachments',
+    adminHandler(async (req, res) => ok(res, await kernel.listAllAttachments(req.craftEnv!))),
+  );
+  router.post(
+    '/admin/users/:id/reset-password',
+    writeRateGuard,
+    adminHandler(async (req, res) => {
+      if (!validateIdParam(req.params.id)) {
+        return fail(res, 400, 'INVALID_IDENTIFIER', 'Invalid user identifier.');
+      }
+      ok(res, await kernel.resetUserPassword(req.craftEnv!, req.params.id, req.body?.password));
+    }),
+  );
+  router.patch(
+    '/admin/users/:id/toggle-active',
+    writeRateGuard,
+    adminHandler(async (req, res) => {
+      if (!validateIdParam(req.params.id)) {
+        return fail(res, 400, 'INVALID_IDENTIFIER', 'Invalid user identifier.');
+      }
+      const active = Boolean(req.body?.active ?? true);
+      ok(res, await kernel.toggleUserActive(req.craftEnv!, req.params.id, active));
+    }),
+  );
   router.get(
     '/admin/sequences',
     adminHandler(async (req, res) => ok(res, await kernel.listSequences(req.craftEnv!))),
@@ -1048,9 +1267,12 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
     }
   });
 
-  router.post('/engineering/providers/:id/toggle', writeRateGuard, async (req, res) => {
+  router.post('/engineering/providers/:id/toggle', writeRateGuard, async (req: AuthedRequest, res) => {
     if (!validateIdParam(req.params.id)) {
       return fail(res, 400, 'INVALID_IDENTIFIER', 'Invalid provider identifier.');
+    }
+    if (!req.craftEnv!.isAdmin() && !req.craftEnv!.hasGroup('group_engineering')) {
+      return fail(res, 403, 'ACCESS_DENIED', 'Only engineering architects or admins can toggle providers.');
     }
     try {
       ok(res, await kernel.toggleEngineeringProvider(req.params.id));
@@ -1066,9 +1288,9 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
     }
   });
 
-  router.post('/notifications/read-all', writeRateGuard, async (_req, res) => {
+  router.post('/notifications/read-all', writeRateGuard, async (req: AuthedRequest, res) => {
     try {
-      ok(res, await kernel.markAllNotificationsRead());
+      ok(res, await kernel.markAllNotificationsRead(req.craftEnv!.companyId));
     } catch (err) {
       console.error('[api] notifications error:', err);
       fail(res, 500, 'INTERNAL_ERROR', 'Unable to update notifications.');
@@ -1092,7 +1314,7 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
 
   router.get('/governance/overview', (_req, res) => {
     try {
-      ok(res, buildEnterpriseOverview(process.cwd()));
+      ok(res, governanceService.getEnterpriseOverview());
     } catch (err) {
       console.error('[api] governance overview error:', err);
       fail(res, 500, 'GOVERNANCE_UNAVAILABLE', 'Unable to load enterprise governance snapshot.');
@@ -1105,7 +1327,7 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
       return fail(res, 400, 'VALIDATION_FAILED', 'Gate scope must be "local" or "ci".');
     }
     try {
-      const report = runFastGovernanceGate(process.cwd(), parsed.data.scope);
+      const report = governanceService.runFastGate();
       await kernel.recordDecisionAudit({
         actor: req.craftEnv!.userName,
         sourceType: 'governance',
@@ -1130,7 +1352,7 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
 
   router.get('/corpus/overview', (_req, res) => {
     try {
-      ok(res, buildWorkspaceCorpusOverview(process.cwd()));
+      ok(res, governanceService.getWorkspaceCorpusOverview());
     } catch (err) {
       console.error('[api] corpus overview error:', err);
       fail(res, 500, 'CORPUS_UNAVAILABLE', 'Unable to load Divine Corpus & Scoring Matrix.');

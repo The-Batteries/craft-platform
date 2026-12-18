@@ -18,12 +18,14 @@ import {
 import type {
   ActionMetadata,
   FieldMetadata,
+  IrAttachmentDto,
   ModelMetadata,
   ModelPermissionsDto,
   One2manyCommand,
   ReadGroupResponse,
   RecordChatterDto,
   RelationOptionDto,
+  SmartButtonCountDto,
   ViewMode,
 } from '@craft/contract';
 import { MetadataFormModal } from './MetadataFormModal';
@@ -53,6 +55,8 @@ export interface MetadataModelViewProps {
     relations: Record<string, RelationOptionDto[]>;
     permissions: ModelPermissionsDto;
     chatter: RecordChatterDto;
+    smartButtons?: SmartButtonCountDto[];
+    attachments?: IrAttachmentDto[];
   } | null>;
   onArchiveOrDelete?: (id: string, mode: 'archive' | 'unlink') => Promise<void>;
   onOnchange?: (payload: {
@@ -82,6 +86,13 @@ export interface MetadataModelViewProps {
   initialRecordId?: string | null;
   onConsumeInitialRecordId?: () => void;
   onOpenRelation?: (targetModel: string, recordId: string) => void;
+  onNavigateSmartButton?: (btn: SmartButtonCountDto) => void;
+  onUploadAttachment?: (model: string, recordId: string, file: File) => Promise<void>;
+  onDownloadAttachment?: (attachmentId: string, filename: string) => Promise<void>;
+  onDeleteAttachment?: (attachmentId: string) => Promise<void>;
+  sortColumn?: string;
+  sortDirection?: 'asc' | 'desc';
+  onSortChange?: (column: string, direction: 'asc' | 'desc') => void;
   searchQuery?: string;
   onSearchQueryChange?: (q: string) => void;
   activeFilters?: string[];
@@ -139,6 +150,13 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
   initialRecordId = null,
   onConsumeInitialRecordId,
   onOpenRelation,
+  onNavigateSmartButton,
+  onUploadAttachment,
+  onDownloadAttachment,
+  onDeleteAttachment,
+  sortColumn: sortColumnProp,
+  sortDirection: sortDirectionProp,
+  onSortChange,
   searchQuery: searchQueryProp,
   onSearchQueryChange,
   activeFilters: activeFiltersProp,
@@ -155,6 +173,34 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
     metadata.view.kanbanGroupBy ?? '',
   );
   const [createOpen, setCreateOpen] = useState(false);
+
+  // Sorting state
+  const [internalSortCol, setInternalSortCol] = useState<string>('');
+  const [internalSortDir, setInternalSortDir] = useState<'asc' | 'desc'>('asc');
+  const effectiveSortCol = sortColumnProp !== undefined ? sortColumnProp : internalSortCol;
+  const effectiveSortDir = sortDirectionProp !== undefined ? sortDirectionProp : internalSortDir;
+
+  const handleHeaderSort = (columnName: string) => {
+    const nextDir =
+      effectiveSortCol === columnName && effectiveSortDir === 'asc' ? 'desc' : 'asc';
+    if (onSortChange) {
+      onSortChange(columnName, nextDir);
+    } else {
+      setInternalSortCol(columnName);
+      setInternalSortDir(nextDir);
+    }
+  };
+
+  // Custom Filter Builder state
+  const [filterBuilderOpen, setFilterBuilderOpen] = useState(false);
+  const [customFilters, setCustomFilters] = useState<
+    { id: string; field: string; op: string; val: string; label: string }[]
+  >([]);
+  const [customField, setCustomField] = useState(
+    metadata.fields.find((f) => f.type !== 'one2many')?.name ?? '',
+  );
+  const [customOp, setCustomOp] = useState('=');
+  const [customVal, setCustomVal] = useState('');
 
   const effectiveSearch = searchQueryProp !== undefined ? searchQueryProp : internalSearch;
   const effectiveFilters = activeFiltersProp !== undefined ? activeFiltersProp : internalFilters;
@@ -189,6 +235,8 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
     relations: Record<string, RelationOptionDto[]>;
     permissions: ModelPermissionsDto;
     chatter: RecordChatterDto;
+    smartButtons?: SmartButtonCountDto[];
+    attachments?: IrAttachmentDto[];
   } | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -252,20 +300,62 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
   }, [metadata.fields, metadata.view.groupByOptions]);
 
   const filteredRecords = useMemo(() => {
-    if (onSearchQueryChange) {
-      // Server-driven web_search_read already filtered & ordered records
-      return records;
+    let list = records;
+    if (!onSearchQueryChange) {
+      const q = effectiveSearch.trim().toLowerCase();
+      if (q) {
+        list = list.filter((rec) =>
+          metadata.view.searchFields.some((fieldName) =>
+            String(rec[fieldName] ?? '')
+              .toLowerCase()
+              .includes(q),
+          ),
+        );
+      }
     }
-    const q = effectiveSearch.trim().toLowerCase();
-    if (!q) return records;
-    return records.filter((rec) =>
-      metadata.view.searchFields.some((fieldName) =>
-        String(rec[fieldName] ?? '')
-          .toLowerCase()
-          .includes(q),
-      ),
-    );
-  }, [records, effectiveSearch, metadata.view.searchFields, onSearchQueryChange]);
+    // Apply interactive custom filters
+    if (customFilters.length > 0) {
+      list = list.filter((rec) => {
+        return customFilters.every((cf) => {
+          const raw = rec[cf.field];
+          if (raw === undefined || raw === null) return false;
+          const str = String(raw).toLowerCase();
+          const target = cf.val.toLowerCase();
+          if (cf.op === '=') return str === target;
+          if (cf.op === '!=') return str !== target;
+          if (cf.op === 'contains') return str.includes(target);
+          if (cf.op === '>') return Number(raw) > Number(cf.val);
+          if (cf.op === '<') return Number(raw) < Number(cf.val);
+          return true;
+        });
+      });
+    }
+    // Apply client-side sorting if no onSortChange handler is provided
+    if (effectiveSortCol && !onSortChange) {
+      list = [...list].sort((a, b) => {
+        const valA = a[effectiveSortCol];
+        const valB = b[effectiveSortCol];
+        if (valA === valB) return 0;
+        if (valA === undefined || valA === null) return 1;
+        if (valB === undefined || valB === null) return -1;
+        const cmp =
+          typeof valA === 'number' && typeof valB === 'number'
+            ? valA - valB
+            : String(valA).localeCompare(String(valB));
+        return effectiveSortDir === 'asc' ? cmp : -cmp;
+      });
+    }
+    return list;
+  }, [
+    records,
+    effectiveSearch,
+    metadata.view.searchFields,
+    onSearchQueryChange,
+    customFilters,
+    effectiveSortCol,
+    effectiveSortDir,
+    onSortChange,
+  ]);
 
   const primaryMonetaryField = useMemo(
     () =>
@@ -448,8 +538,32 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
         relations={detailData.relations}
         permissions={detailData.permissions}
         chatter={detailData.chatter}
+        smartButtons={detailData.smartButtons}
+        attachments={detailData.attachments}
         onBackToList={() => setViewMode('list')}
         onNewRecord={() => void openRecordForm(null)}
+        onNavigateSmartButton={onNavigateSmartButton}
+        onUploadAttachment={
+          onUploadAttachment && selectedRecordId
+            ? async (file) => {
+                await onUploadAttachment(metadata.model, selectedRecordId, file);
+                const refreshed = await onLoadRecordDetail?.(selectedRecordId);
+                if (refreshed) setDetailData(refreshed);
+              }
+            : undefined
+        }
+        onDownloadAttachment={onDownloadAttachment}
+        onDeleteAttachment={
+          onDeleteAttachment
+            ? async (attId) => {
+                await onDeleteAttachment(attId);
+                if (selectedRecordId) {
+                  const refreshed = await onLoadRecordDetail?.(selectedRecordId);
+                  if (refreshed) setDetailData(refreshed);
+                }
+              }
+            : undefined
+        }
         onSave={async (payload) => {
           if (onSaveRecord) {
             await onSaveRecord(payload);
@@ -576,6 +690,103 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
               </div>
             )}
 
+            {/* Interactive Custom Filter Popover */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setFilterBuilderOpen(!filterBuilderOpen)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-[11px] font-semibold transition-colors ${
+                  filterBuilderOpen || customFilters.length > 0
+                    ? 'border-cyan-400 bg-cyan-500/15 text-cyan-200'
+                    : 'border-slate-700/80 bg-[#131826] text-slate-300 hover:text-white'
+                }`}
+              >
+                <Plus className="w-3 h-3" />
+                <span>Custom Filter</span>
+              </button>
+
+              {filterBuilderOpen && (
+                <div className="absolute left-0 top-full mt-1.5 w-72 p-3 rounded-lg bg-[#0C101B] border border-cyan-500/50 shadow-2xl z-30 space-y-2.5">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                    <span className="text-[11px] font-mono font-bold text-white">Add Custom Filter</span>
+                    <button
+                      type="button"
+                      onClick={() => setFilterBuilderOpen(false)}
+                      className="text-slate-400 hover:text-white"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-mono text-slate-400 block mb-0.5">Field</label>
+                    <select
+                      value={customField}
+                      onChange={(e) => setCustomField(e.target.value)}
+                      className="w-full px-2 py-1 rounded bg-[#131826] border border-slate-700 text-xs text-white"
+                    >
+                      {metadata.fields
+                        .filter((f) => f.type !== 'one2many')
+                        .map((f) => (
+                          <option key={f.name} value={f.name}>
+                            {f.label} ({f.name})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[10px] font-mono text-slate-400 block mb-0.5">Operator</label>
+                      <select
+                        value={customOp}
+                        onChange={(e) => setCustomOp(e.target.value)}
+                        className="w-full px-2 py-1 rounded bg-[#131826] border border-slate-700 text-xs text-white"
+                      >
+                        <option value="=">=</option>
+                        <option value="!=">!=</option>
+                        <option value="contains">contains</option>
+                        <option value=">">&gt;</option>
+                        <option value="<">&lt;</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-mono text-slate-400 block mb-0.5">Value</label>
+                      <input
+                        type="text"
+                        value={customVal}
+                        placeholder="Value..."
+                        onChange={(e) => setCustomVal(e.target.value)}
+                        className="w-full px-2 py-1 rounded bg-[#131826] border border-slate-700 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!customVal.trim()) return;
+                        const fMeta = metadata.fields.find((f) => f.name === customField);
+                        setCustomFilters((prev) => [
+                          ...prev,
+                          {
+                            id: `${customField}-${Date.now()}`,
+                            field: customField,
+                            op: customOp,
+                            val: customVal.trim(),
+                            label: `${fMeta?.label ?? customField} ${customOp} "${customVal.trim()}"`,
+                          },
+                        ]);
+                        setCustomVal('');
+                        setFilterBuilderOpen(false);
+                      }}
+                      className="px-3 py-1 rounded bg-[#D4FF00] hover:bg-[#e1ff4d] text-[#07090E] text-[11px] font-bold"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Group By Selector */}
             {groupByChoices.length > 0 && (
               <select
@@ -662,7 +873,7 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
         </div>
 
         {/* Active SearchBar Facet Chips */}
-        {(effectiveSearch.trim() || effectiveFilters.length > 0 || activeListGroupBy) && (
+        {(effectiveSearch.trim() || effectiveFilters.length > 0 || customFilters.length > 0 || activeListGroupBy) && (
           <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
             <span className="font-mono text-slate-400">Active Facets:</span>
             {effectiveSearch.trim() && (
@@ -689,6 +900,17 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
                 </button>
               );
             })}
+            {customFilters.map((cf) => (
+              <button
+                key={cf.id}
+                type="button"
+                onClick={() => setCustomFilters((prev) => prev.filter((x) => x.id !== cf.id))}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300"
+              >
+                <span>Filter: {cf.label}</span>
+                <X className="w-3 h-3" />
+              </button>
+            ))}
             {activeListGroupBy && (
               <button
                 type="button"
@@ -899,16 +1121,31 @@ export const MetadataModelView: React.FC<MetadataModelViewProps> = ({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-800 bg-[#0A0D16] text-[10.5px] leading-tight font-mono text-slate-400">
-                  {listFields.map((f, idx) => (
-                    <th
-                      key={f.name}
-                      className={`py-2 font-semibold ${
-                        idx === 0 ? 'pl-3 pr-2' : 'px-2'
-                      }`}
-                    >
-                      {f.label}
-                    </th>
-                  ))}
+                  {listFields.map((f, idx) => {
+                    const isSorted = effectiveSortCol === f.name;
+                    return (
+                      <th
+                        key={f.name}
+                        onClick={() => handleHeaderSort(f.name)}
+                        className={`py-2 font-semibold cursor-pointer select-none transition-colors hover:text-white ${
+                          idx === 0 ? 'pl-3 pr-2' : 'px-2'
+                        } ${isSorted ? 'text-[#D4FF00]' : ''}`}
+                      >
+                        <div className="inline-flex items-center gap-1">
+                          <span>{f.label}</span>
+                          {isSorted ? (
+                            <span className="text-xs font-bold text-[#D4FF00]">
+                              {effectiveSortDir === 'asc' ? '▲' : '▼'}
+                            </span>
+                          ) : (
+                            <span className="text-[9px] text-slate-600 opacity-0 hover:opacity-100">
+                              ↕
+                            </span>
+                          )}
+                        </div>
+                      </th>
+                    );
+                  })}
                   {rowActions.length > 0 && (
                     <th className="pl-2 pr-3 py-2 font-semibold text-right whitespace-nowrap">
                       Actions
