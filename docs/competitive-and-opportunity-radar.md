@@ -42,5 +42,5 @@ Scored on the CRAFT Opportunity Rubric (`1–5` across Market Pain, Competitor B
 ## 3. Execution Plan (`PLAN-2026-004` ↔ `TASK-2026-009..011`)
 
 1. **`TASK-2026-009` (Done)** — Institutionalize Rule 05 (`05-strategic-intelligence-and-planning.md`), repeatable `strategic-audit-and-planning` skill, and mandatory `governance/policy.json` gate enforcement.
-2. **`TASK-2026-010` (Ready)** — Build `packages/addon-radar` (Competitor & Opportunity Intelligence Addon) so competitor matrices, opportunity scores, and 6-source research snapshots are first-class Metadata UI models inside `apps/ops`.
+2. **`TASK-2026-010` (Done)** — Build `packages/addon-radar` (Competitor & Opportunity Intelligence Addon) so competitor matrices, opportunity scores, and 6-source research snapshots are first-class Metadata UI models inside `apps/ops`.
 3. **`TASK-2026-011` (Backlog)** — Build `packages/addon-bridge` (Non-Invasive Legacy ERP Overlay) connecting external accounting/CRM systems via governed MCP adapters and one-click *Shura* approval flows.

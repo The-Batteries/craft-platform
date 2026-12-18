@@ -8,17 +8,23 @@
   "addonScope": "packages/addon-radar",
   "ownerAgent": "Engineering Agent",
   "priority": "P1",
-  "status": "ready",
+  "status": "done",
   "createdAt": "2026-12-17T23:14:00Z",
-  "updatedAt": "2026-12-17T23:14:30Z",
-  "startedAt": null,
-  "completedAt": null,
+  "updatedAt": "2026-12-18T17:02:33Z",
+  "startedAt": "2026-12-18T16:40:00Z",
+  "completedAt": "2026-12-18T17:02:33Z",
   "dependsOn": ["TASK-2026-009"],
   "deliverables": [
     "packages/addon-radar/package.json",
     "packages/addon-radar/src/index.ts"
   ],
-  "gateEvidence": [],
+  "gateEvidence": [
+    {
+      "gate": "local",
+      "passed": true,
+      "verifiedAt": "2026-12-18T17:02:33Z"
+    }
+  ],
   "corpusRef": {
     "domain": "strategy",
     "corpusIds": ["QUR-059-018", "QUR-005-048", "INJ-LUK-14-28"],

@@ -6,6 +6,9 @@ import type {
   AuthSessionDto,
   AuthStatusDto,
   BootstrapMetadataResponse,
+  CanvasGraphDto,
+  CanvasGraphId,
+  CanvasGraphSaveInput,
   CorpusEntryDto,
   DashboardSnapshotResponse,
   DecisionAuditDto,
@@ -42,6 +45,8 @@ import type {
   WorkItemScoreInput,
   WorkItemScoreResult,
   WorkspaceDto,
+  WorkspaceContextDto,
+  WorkspaceUpdateInput,
 } from '@craft/contract';
 import type {
   AttachmentUploadOptions,
@@ -495,6 +500,31 @@ export class CraftClientSdk {
       this.requestJson<WorkspaceDto>('/workspaces', {
         method: 'POST',
         body: JSON.stringify({ name, icon }),
+      }),
+
+    list: (): Promise<WorkspaceDto[]> =>
+      this.requestJson<WorkspaceDto[]>('/workspaces'),
+
+    getContext: (id: string): Promise<WorkspaceContextDto> =>
+      this.requestJson<WorkspaceContextDto>(
+        `/workspaces/${encodeURIComponent(id)}/context`,
+      ),
+
+    update: (id: string, input: WorkspaceUpdateInput): Promise<WorkspaceDto> =>
+      this.requestJson<WorkspaceDto>(`/workspaces/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      }),
+  };
+
+  readonly canvas = {
+    load: (kind: CanvasGraphId): Promise<CanvasGraphDto> =>
+      this.requestJson<CanvasGraphDto>(`/canvas/${encodeURIComponent(kind)}`),
+
+    save: (kind: CanvasGraphId, input: CanvasGraphSaveInput): Promise<CanvasGraphDto> =>
+      this.requestJson<CanvasGraphDto>(`/canvas/${encodeURIComponent(kind)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
       }),
   };
 

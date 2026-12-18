@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ModelMetadata, RelationOptionDto, validateRecordPayload } from '@craft/contract';
-import { ModalFrame } from '../primitives/Primitives';
+import { ModalFrame } from '../primitives/ModalFrame';
 
 export interface MetadataFormModalProps {
   open: boolean;

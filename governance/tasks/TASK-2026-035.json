@@ -1,0 +1,44 @@
+{
+  "$schema": "../../schemas/task.schema.json",
+  "schemaVersion": "1.0.0",
+  "id": "TASK-2026-035",
+  "planId": "PLAN-2026-010",
+  "title": "Add Context Dock Inspector and Virtualized Metadata List",
+  "description": "Keep all six metadata view modes, virtualize the list view with TanStack Virtual, open a selection-driven Context Dock closed by default, and expose an inspector tab registry that addons can extend without editing apps/ops.",
+  "addonScope": "packages/ui",
+  "ownerAgent": "Frontend Architecture Agent",
+  "priority": "P1",
+  "status": "done",
+  "createdAt": "2026-12-18T07:08:00Z",
+  "updatedAt": "2026-12-18T15:15:00Z",
+  "completedAt": "2026-12-18T15:15:00Z",
+  "gateEvidence": [
+    {
+      "gate": "local",
+      "passed": true,
+      "verifiedAt": "2026-12-18T14:56:13Z"
+    }
+  ],
+  "dependsOn": ["TASK-2026-033"],
+  "deliverables": [
+    "packages/ui/src/inspector",
+    "packages/ui/src/metadata/MetadataModelView.tsx",
+    "packages/ui/src/metadata/MetadataListView.tsx",
+    "apps/ops/src/surfaces/Workbench"
+  ],
+  "corpusRef": {
+    "domain": "architecture",
+    "corpusIds": ["QUR-016-090", "QUR-067-003", "QUR-005-048"],
+    "ontologyIds": ["ONT-ITQAN", "ONT-TABAYYUN", "ONT-IHSAN"],
+    "scoringMatrix": {
+      "corpusAlignment": 4.8,
+      "amanahSecurity": 4.8,
+      "kitabahAuditability": 4.9,
+      "mizanPrecision": 5.0,
+      "ihsanImpact": 4.9,
+      "weightedScore": 97.5,
+      "grade": "S"
+    },
+    "rationale": "A precise inspector and performant list keep record work fast and legible, extending the metadata engine with clarity instead of replacing it."
+  }
+}

@@ -12,6 +12,10 @@ import {
   AuthDemoLoginInputSchema,
   AuthLoginInputSchema,
   AttachmentUploadInputSchema,
+  CanvasGraphDto,
+  CanvasGraphId,
+  CanvasGraphSaveInputDto,
+  CanvasGraphSaveInputSchema,
   ChatterPostInputSchema,
   CorpusSearchQuerySchema,
   DecisionAuditQuerySchema,
@@ -31,6 +35,7 @@ import {
   WebSearchReadRequest,
   WorkItemScoreInputSchema,
   WorkspaceCreateInputSchema,
+  WorkspaceUpdateInputSchema,
 } from '@craft/contract';
 import type { CraftEnv } from '@craft/addon-base';
 import { evaluateWorkItem, searchCorpus } from '@craft/divine-corpus';
@@ -335,6 +340,7 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
           offset: parsed.data.offset,
           groupBy: parsed.data.groupBy,
           includeArchived: parsed.data.includeArchived,
+          workspaceId: parsed.data.workspaceId,
         }),
       );
     } catch (err) {
@@ -442,6 +448,7 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
           groupBy: parsed.data.groupBy,
           measures: parsed.data.measures,
           includeArchived: parsed.data.includeArchived,
+          workspaceId: parsed.data.workspaceId,
         }),
       );
     } catch (err) {
@@ -1250,6 +1257,47 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
 
   // -------------------- Workspaces, Providers, Notifications & Reset --------------------
 
+  router.get('/workspaces', async (req: AuthedRequest, res) => {
+    ok(res, await kernel.listWorkspaces(req.craftEnv!));
+  });
+
+  router.get('/workspaces/:id/context', async (req: AuthedRequest, res) => {
+    if (!validateIdParam(req.params.id)) {
+      return fail(res, 400, 'INVALID_IDENTIFIER', 'Invalid workspace identifier.');
+    }
+    try {
+      ok(res, await kernel.getWorkspaceContext(req.craftEnv!, req.params.id));
+    } catch (err) {
+      if (err instanceof AccessDeniedError) {
+        return fail(res, 404, 'WORKSPACE_NOT_FOUND', err.message);
+      }
+      throw err;
+    }
+  });
+
+  router.patch('/workspaces/:id', writeRateGuard, async (req: AuthedRequest, res) => {
+    if (!validateIdParam(req.params.id)) {
+      return fail(res, 400, 'INVALID_IDENTIFIER', 'Invalid workspace identifier.');
+    }
+    const parsed = WorkspaceUpdateInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(
+        res,
+        400,
+        'VALIDATION_FAILED',
+        parsed.error.issues[0]?.message ?? 'Invalid workspace payload.',
+      );
+    }
+    try {
+      ok(res, await kernel.updateWorkspace(req.craftEnv!, req.params.id, parsed.data));
+    } catch (err) {
+      if (err instanceof AccessDeniedError) {
+        return fail(res, 404, 'WORKSPACE_NOT_FOUND', err.message);
+      }
+      throw err;
+    }
+  });
+
   router.post('/workspaces', writeRateGuard, async (req: AuthedRequest, res) => {
     const parsed = WorkspaceCreateInputSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -1264,6 +1312,49 @@ export function createApiRouter(kernel: AddonKernel): express.Router {
     } catch (err) {
       console.error('[api] createWorkspace error:', err);
       fail(res, 500, 'INTERNAL_ERROR', 'Unable to create workspace.');
+    }
+  });
+
+  // -------------------- Canvas Graphs (lazy-loaded surface) --------------------
+
+  router.get('/canvas/:kind', async (req: AuthedRequest, res) => {
+    const kind = req.params.kind as CanvasGraphId;
+    const validKinds: CanvasGraphId[] = ['workflow', 'agent', 'ontology', 'architecture'];
+    if (!validKinds.includes(kind)) {
+      return fail(res, 404, 'CANVAS_NOT_FOUND', `Unknown canvas kind: ${kind}`);
+    }
+    try {
+      ok(res, await kernel.loadCanvasGraph(req.craftEnv!, kind));
+    } catch (err) {
+      if (err instanceof AccessDeniedError) {
+        return fail(res, 404, 'CANVAS_NOT_FOUND', err.message);
+      }
+      throw err;
+    }
+  });
+
+  router.patch('/canvas/:kind', writeRateGuard, async (req: AuthedRequest, res) => {
+    const kind = req.params.kind as CanvasGraphId;
+    const validKinds: CanvasGraphId[] = ['workflow', 'agent', 'ontology', 'architecture'];
+    if (!validKinds.includes(kind)) {
+      return fail(res, 404, 'CANVAS_NOT_FOUND', `Unknown canvas kind: ${kind}`);
+    }
+    const parsed = CanvasGraphSaveInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return fail(
+        res,
+        400,
+        'VALIDATION_FAILED',
+        parsed.error.issues[0]?.message ?? 'Invalid canvas graph payload.',
+      );
+    }
+    try {
+      ok(res, await kernel.saveCanvasGraph(req.craftEnv!, kind, parsed.data));
+    } catch (err) {
+      if (err instanceof AccessDeniedError) {
+        return fail(res, 404, 'CANVAS_NOT_FOUND', err.message);
+      }
+      throw err;
     }
   });
 

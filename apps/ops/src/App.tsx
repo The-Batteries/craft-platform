@@ -15,13 +15,13 @@ import {
   One2manyCommand,
   WorkspaceDto,
 } from '@craft/contract';
-import { MetadataFormModal, MetadataModelView } from '@craft/ui';
+import { MetadataFormModal } from '@craft/ui';
+import { Workbench } from './surfaces/Workbench/Workbench';
 import { apiClient } from './lib/apiClient';
 import { OpsCommandResult } from './lib/dashboardLogic';
 import { TopBar } from './components/TopBar';
 import { LeftSidebar } from './components/LeftSidebar';
-import { CommandCenterStage } from './components/CommandCenterStage';
-import { ExecutiveOverview } from './components/ExecutiveOverview';
+import { CommandDeck } from './surfaces/CommandDeck/CommandDeck';
 import { CorpusView } from './components/CorpusView';
 import { GovernanceView } from './components/GovernanceView';
 import { AuditTrailView } from './components/AuditTrailView';
@@ -36,10 +36,17 @@ import {
   HealthInspectorModal,
   InfoModal,
 } from './components/OpsModals';
-
-const VIEW_MODE_KEY = 'craft_ops_view_mode';
+import { useOpsLocation } from './routing/useOpsLocation';
+import { WorkspaceProvider } from './workspace/WorkspaceProvider';
+import type { OpsViewMode } from './routing/urlState';
 
 export default function App() {
+  const { state: location, navigate } = useOpsLocation();
+  const activeNav = location.navId;
+  const activeWorkspaceId = location.workspaceId;
+  const setActiveNav = (id: NavSectionId) => navigate({ navId: id, recordId: null });
+  const setActiveWorkspaceId = (id: string) => navigate({ workspaceId: id });
+
   const [authStatus, setAuthStatus] = useState<AuthStatusDto | null>(null);
   const [session, setSession] = useState<AuthSessionDto | null>(null);
 
@@ -54,24 +61,11 @@ export default function App() {
   const [activeGroupBy, setActiveGroupBy] = useState('');
   const [activeSortCol, setActiveSortCol] = useState('');
   const [activeSortDir, setActiveSortDir] = useState<'asc' | 'desc'>('asc');
-  const [pendingOpenRecord, setPendingOpenRecord] = useState<{
-    model: string;
-    id: string;
-  } | null>(null);
   const [recordsLoading, setRecordsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionAlert, setActionAlert] = useState<string | null>(null);
 
   const [activeOrgId, setActiveOrgId] = useState('rocksoul-dx');
-  const [activeNav, setActiveNav] = useState<NavSectionId>('command-center');
-  const [viewMode, setViewMode] = useState<'command' | 'executive'>(() => {
-    try {
-      return localStorage.getItem(VIEW_MODE_KEY) === 'executive' ? 'executive' : 'command';
-    } catch {
-      return 'command';
-    }
-  });
-  const [activeWorkspaceId, setActiveWorkspaceId] = useState('company');
   const [highlightedLayer, setHighlightedLayer] = useState<CoreLayerId | null>(null);
   const [metricsTimeframe, setMetricsTimeframe] =
     useState<MetricsTimeframe>('this-month');
@@ -87,16 +81,6 @@ export default function App() {
   const [infoModalMode, setInfoModalMode] = useState<'help' | 'cassette' | 'mascot' | null>(
     null,
   );
-
-  const handleChangeViewMode = (mode: 'command' | 'executive') => {
-    setViewMode(mode);
-    setActiveNav('command-center');
-    try {
-      localStorage.setItem(VIEW_MODE_KEY, mode);
-    } catch {
-      // Ignore storage errors in restricted environments
-    }
-  };
 
   const refreshAuthStatus = useCallback(async () => {
     const status = await apiClient.getAuthStatus();
@@ -214,6 +198,7 @@ export default function App() {
             groupBy: groupByStr || undefined,
             includeArchived: archivedFlag,
             limit: 200,
+            workspaceId: activeWorkspaceId,
           }),
         ]);
         setActiveViews(viewsRes);
@@ -223,7 +208,7 @@ export default function App() {
         setRecordsLoading(false);
       }
     },
-    [includeArchived, searchQuery, activeSearchFilters, activeGroupBy, activeSortCol, activeSortDir, bootstrap],
+    [includeArchived, searchQuery, activeSearchFilters, activeGroupBy, activeSortCol, activeSortDir, bootstrap, activeWorkspaceId],
   );
 
   // Reset search facets when switching between models
@@ -522,10 +507,9 @@ export default function App() {
     (targetModel: string, recordId: string) => {
       const targetMeta = bootstrap?.models[targetModel];
       if (!targetMeta) return;
-      setPendingOpenRecord({ model: targetModel, id: recordId });
-      setActiveNav(targetMeta.navId);
+      navigate({ navId: targetMeta.navId, recordId });
     },
-    [bootstrap],
+    [bootstrap, navigate],
   );
 
   const handleCreateWorkspace = async (
@@ -625,6 +609,11 @@ export default function App() {
     allowedOrganizations.length > 0 ? allowedOrganizations : dashboard.organizations;
 
   return (
+    <WorkspaceProvider
+      activeWorkspaceId={activeWorkspaceId}
+      workspaces={dashboard.workspaces}
+      onSelectWorkspace={setActiveWorkspaceId}
+    >
     <div className="min-h-screen bg-[#07090E] text-slate-100 flex flex-col cyber-grid-bg">
       <TopBar
         version={bootstrap.version}
@@ -632,8 +621,6 @@ export default function App() {
         organizations={visibleOrganizations}
         activeOrg={activeOrg}
         activeNav={activeNav}
-        viewMode={viewMode}
-        onChangeViewMode={handleChangeViewMode}
         onSelectOrg={handleSelectOrg}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         notifications={dashboard.notifications}
@@ -715,40 +702,20 @@ export default function App() {
             ) : activeNav === 'admin' ? (
               <AdminConsoleView onBack={() => setActiveNav('command-center')} />
             ) : activeNav === 'command-center' || !activeModelMeta ? (
-              viewMode === 'executive' ? (
-                <ExecutiveOverview
-                  organization={activeOrg}
-                  liveKpis={dashboard.liveKpis}
-                  workflows={dashboard.workflows}
-                  agents={dashboard.agents}
-                  healthSubsystems={dashboard.healthSubsystems}
-                  recentDecisions={dashboard.recentDecisions}
-                  onNavigate={setActiveNav}
-                  onAdvanceWorkflow={handleAdvanceWorkflow}
-                  onInspectAgent={(agent) => setSelectedAgentId(agent.id)}
-                />
-              ) : (
-                <CommandCenterStage
-                  models={allModels}
-                  highlightedLayer={highlightedLayer}
-                  onHighlightLayer={setHighlightedLayer}
-                  onSelectModule={setActiveNav}
-                  onMascotClick={() => setInfoModalMode('mascot')}
-                  providers={dashboard.engineeringProviders}
-                  onToggleProvider={handleToggleProvider}
-                  workflows={dashboard.workflows}
-                  onAdvanceWorkflow={handleAdvanceWorkflow}
-                  healthSubsystems={dashboard.healthSubsystems}
-                  onInspectSubsystem={(sub) => setSelectedSubsystemId(sub.id)}
-                  organization={activeOrg}
-                  liveKpis={dashboard.liveKpis}
-                  timeframe={metricsTimeframe}
-                  onChangeTimeframe={setMetricsTimeframe}
-                />
-              )
+              <CommandDeck
+                snapshot={dashboard}
+                activeNav={activeNav}
+                onSelectModule={setActiveNav}
+                onMascotClick={() => setInfoModalMode('mascot')}
+                onAdvanceWorkflow={handleAdvanceWorkflow}
+                onInspectSubsystem={(sub) => setSelectedSubsystemId(sub.id)}
+                onToggleProvider={handleToggleProvider}
+                highlightedLayer={highlightedLayer}
+                onHighlightLayer={setHighlightedLayer}
+              />
             ) : (
-              <MetadataModelView
-                key={activeModelMeta.model}
+              <Workbench
+                key={`${activeModelMeta.model}:${location.recordId ?? 'index'}`}
                 metadata={activeModelMeta}
                 childMetadataMap={bootstrap.models}
                 records={modelRecords}
@@ -770,12 +737,10 @@ export default function App() {
                 }
                 groupByField={activeGroupBy}
                 onGroupByChange={setActiveGroupBy}
-                initialRecordId={
-                  pendingOpenRecord?.model === activeModelMeta.model
-                    ? pendingOpenRecord.id
-                    : null
+                initialRecordId={location.recordId}
+                onRecordSelectionChange={(recordId) =>
+                  navigate({ recordId }, { replace: true })
                 }
-                onConsumeInitialRecordId={() => setPendingOpenRecord(null)}
                 onOpenRelation={handleOpenLinkedRecord}
                 onBack={() => setActiveNav('command-center')}
                 onCreateRecord={(values) =>
@@ -794,7 +759,10 @@ export default function App() {
                   apiClient.onchange(activeModelMeta.model, payload)
                 }
                 onLoadReadGroup={(req) =>
-                  apiClient.readGroup(activeModelMeta.model, req)
+                  apiClient.readGroup(activeModelMeta.model, {
+                    ...req,
+                    workspaceId: activeWorkspaceId,
+                  })
                 }
                 onPostChatterMessage={(recId, body) =>
                   apiClient.postChatterMessage(activeModelMeta.model, recId, body).then(() => {})
@@ -930,5 +898,6 @@ export default function App() {
         onOpenAddons={() => setAddonRegistryOpen(true)}
       />
     </div>
+    </WorkspaceProvider>
   );
 }

@@ -108,6 +108,85 @@ test('API router enforces Bearer auth gate, canonical v2.0.0 version, no-store h
   });
 });
 
+test('workspace context persists and scopes record queries by workspace', async () => {
+  await withApiServer(async (baseUrl) => {
+    const headers = await claimAdminAndGetHeaders(baseUrl);
+    const read = async (body: Record<string, unknown>) => {
+      const res = await fetch(`${baseUrl}/orm/finance.invoice/web_search_read`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      });
+      assert.equal(res.status, 200);
+      const json = (await res.json()) as { data: { records: Array<Record<string, unknown>> } };
+      return json.data.records;
+    };
+
+    const all = await read({ limit: 200 });
+    assert.ok(all.length > 1, 'seed data must contain several invoices');
+    const firstStatus = String(all[0].status);
+    const matching = all.filter((r) => String(r.status) === firstStatus).length;
+    const otherWorkspaceCount = all.length - matching;
+    assert.ok(otherWorkspaceCount > 0, 'seed data must contain at least two invoice statuses');
+
+    const wsA = 'ws-scope-a';
+    const wsB = 'ws-scope-b';
+    const ctxA = await fetch(`${baseUrl}/workspaces/${wsA}/context`, { headers });
+    assert.equal(ctxA.status, 404, 'unknown workspace must not be readable');
+
+    for (const [id, status] of [
+      [wsA, firstStatus],
+      [wsB, String(all.find((r) => String(r.status) !== firstStatus)!.status)],
+    ] as const) {
+      const created = await fetch(`${baseUrl}/workspaces`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: id, icon: 'finance' }),
+      });
+      assert.equal(created.status, 201);
+      const createdJson = (await created.json()) as { data: { id: string } };
+      const patch = await fetch(`${baseUrl}/workspaces/${createdJson.data.id}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({
+          modelScopes: { 'finance.invoice': [['status', '=', status]] },
+        }),
+      });
+      assert.equal(patch.status, 200);
+      const patchJson = (await patch.json()) as {
+        data: { modelScopes: Record<string, unknown[]> };
+      };
+      assert.deepEqual(patchJson.data.modelScopes['finance.invoice'], [['status', '=', status]]);
+
+      const scoped = await read({ limit: 200, workspaceId: createdJson.data.id });
+      assert.equal(scoped.length, all.filter((r) => String(r.status) === status).length);
+      assert.ok(scoped.every((r) => String(r.status) === status));
+
+      const pivot = await fetch(`${baseUrl}/orm/finance.invoice/read_group`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          groupBy: ['status'],
+          measures: ['amount'],
+          workspaceId: createdJson.data.id,
+        }),
+      });
+      assert.equal(pivot.status, 200);
+      const pivotJson = (await pivot.json()) as {
+        data: { rowKeys: string[]; totalCount: number };
+      };
+      assert.deepEqual(
+        pivotJson.data.rowKeys,
+        [status],
+      );
+      assert.equal(pivotJson.data.totalCount, all.filter((r) => String(r.status) === status).length);
+    }
+
+    const context = await fetch(`${baseUrl}/workspaces/${wsA}/context`, { headers });
+    assert.equal(context.status, 404);
+  });
+});
+
 test('API router blocks invalid route identifiers, oversized record fields, and enforces RBAC on users', async () => {
   await withApiServer(async (baseUrl) => {
     const adminHeaders = await claimAdminAndGetHeaders(baseUrl);

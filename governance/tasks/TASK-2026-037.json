@@ -1,0 +1,43 @@
+{
+  "$schema": "../../schemas/task.schema.json",
+  "schemaVersion": "1.0.0",
+  "id": "TASK-2026-037",
+  "planId": "PLAN-2026-010",
+  "title": "Gate Studio Behind Declarative-Only Composition",
+  "description": "Implement the feature-gated Studio surface where UI, plugin, and AI builders produce only validated declarative schemas rendered through existing @craft/ui primitives, with no arbitrary code execution or uncontrolled DOM.",
+  "addonScope": "apps/ops",
+  "ownerAgent": "Platform Security Agent",
+  "priority": "P2",
+  "status": "done",
+  "createdAt": "2026-12-18T07:08:00Z",
+  "updatedAt": "2026-12-18T15:30:00Z",
+  "completedAt": "2026-12-18T15:30:00Z",
+  "gateEvidence": [
+    {
+      "gate": "local",
+      "passed": true,
+      "verifiedAt": "2026-12-18T15:01:33Z"
+    }
+  ],
+  "dependsOn": ["TASK-2026-035"],
+  "deliverables": [
+    "apps/ops/src/surfaces/Studio",
+    "packages/contract/src/studioComposition.ts",
+    "packages/ui/src/studio/SchemaRenderer.tsx"
+  ],
+  "corpusRef": {
+    "domain": "ethics",
+    "corpusIds": ["QUR-059-018", "QUR-028-026", "INJ-MAT-07-12"],
+    "ontologyIds": ["ONT-AMANAH", "ONT-TABAYYUN", "ONT-IHSAN"],
+    "scoringMatrix": {
+      "corpusAlignment": 4.8,
+      "amanahSecurity": 5.0,
+      "kitabahAuditability": 4.8,
+      "mizanPrecision": 4.8,
+      "ihsanImpact": 4.8,
+      "weightedScore": 96.8,
+      "grade": "S"
+    },
+    "rationale": "Declarative-only output constrains generation to validated schemas, honoring Amanah over uncontrolled code execution while keeping composition clear and safe."
+  }
+}

@@ -31,8 +31,6 @@ interface TopBarProps {
   organizations: OrganizationDto[];
   activeOrg: OrganizationDto;
   activeNav: NavSectionId;
-  viewMode: 'command' | 'executive';
-  onChangeViewMode: (mode: 'command' | 'executive') => void;
   onSelectOrg: (orgId: string) => void;
   onOpenCommandPalette: () => void;
   notifications: NotificationDto[];
@@ -55,8 +53,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   organizations,
   activeOrg,
   activeNav,
-  viewMode,
-  onChangeViewMode,
   onSelectOrg,
   onOpenCommandPalette,
   notifications,
@@ -200,37 +196,6 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* Right: Mode Switcher, Addons, Corpus, Governance, Notifications, Profile */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <div
-          role="group"
-          aria-label="Home workspace mode"
-          className="hidden xl:inline-flex items-center rounded bg-[#0D1018] border border-slate-700/80 p-0.5"
-        >
-          <button
-            type="button"
-            onClick={() => onChangeViewMode('command')}
-            aria-pressed={activeNav === 'command-center' && viewMode === 'command'}
-            className={`px-2 py-1 rounded text-[11px] font-semibold transition-colors ${
-              activeNav === 'command-center' && viewMode === 'command'
-                ? 'bg-[#D4FF00] text-[#07090E]'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Command
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeViewMode('executive')}
-            aria-pressed={activeNav === 'command-center' && viewMode === 'executive'}
-            className={`px-2 py-1 rounded text-[11px] font-semibold transition-colors ${
-              activeNav === 'command-center' && viewMode === 'executive'
-                ? 'bg-cyan-400 text-[#07090E]'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Executive
-          </button>
-        </div>
-
         <button
           type="button"
           onClick={onOpenAddons}
@@ -393,17 +358,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                   {activeOrg.name}
                 </div>
               </div>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onChangeViewMode(viewMode === 'executive' ? 'command' : 'executive');
-                  setProfileOpen(false);
-                }}
-                className="w-full px-3 py-2 text-left text-xs text-cyan-200 hover:bg-slate-800/70 transition-colors"
-              >
-                Switch to {viewMode === 'executive' ? 'Command Center' : 'Executive Mode'}
-              </button>
               <button
                 type="button"
                 role="menuitem"

@@ -22,6 +22,7 @@ import {
   Shield,
   ShieldCheck,
   FileCheck2,
+  Radar,
 } from 'lucide-react';
 import { AddonNavItem, NavSectionId, WorkspaceDto } from '@craft/contract';
 import { CraftHexLogo } from '@craft/ui';
@@ -65,6 +66,8 @@ function getNavIcon(icon: string) {
       return Sun;
     case 'code':
       return Code2;
+    case 'radar':
+      return Radar;
     default:
       return Package;
   }

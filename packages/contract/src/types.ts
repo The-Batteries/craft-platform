@@ -1,19 +1,25 @@
-export type NavSectionId =
-  | 'command-center'
-  | 'organization'
-  | 'resources'
-  | 'relationships'
-  | 'finance'
-  | 'workflow'
-  | 'intelligence'
-  | 'communication'
-  | 'observability'
-  | 'integrations'
-  | 'engineering'
-  | 'corpus'
-  | 'governance'
-  | 'audit'
-  | 'admin';
+export const NAV_SECTION_IDS = [
+  'command-center',
+  'organization',
+  'resources',
+  'relationships',
+  'finance',
+  'workflow',
+  'intelligence',
+  'communication',
+  'observability',
+  'integrations',
+  'engineering',
+  'corpus',
+  'governance',
+  'audit',
+  'admin',
+  'canvas',
+  'studio',
+  'strategy',
+] as const;
+
+export type NavSectionId = (typeof NAV_SECTION_IDS)[number];
 
 export type CoreLayerId = 'intelligence' | 'execution' | 'record';
 
@@ -185,6 +191,32 @@ export interface WorkspaceDto {
   icon: 'company' | 'engineering' | 'product' | 'operations' | 'growth' | 'finance';
   memberCount: number;
   activeTasks: number;
+  defaultNavId?: NavSectionId;
+  modelScopes?: Record<string, import('./ormTypes').DomainNode[]>;
+  pinnedRecordIds?: string[];
+  layoutPrefs?: WorkspaceLayoutPrefsDto;
+}
+
+export interface WorkspaceLayoutPrefsDto {
+  density?: 'compact' | 'comfortable' | 'spacious';
+  dockWidth?: number;
+  listColumns?: string[];
+}
+
+export interface WorkspaceContextDto {
+  workspace: WorkspaceDto;
+  modelScopes: Record<string, import('./ormTypes').DomainNode[]>;
+  pinnedRecordIds: string[];
+  layoutPrefs: WorkspaceLayoutPrefsDto;
+}
+
+export interface WorkspaceUpdateDtoInput {
+  name?: string;
+  icon?: WorkspaceDto['icon'];
+  defaultNavId?: NavSectionId;
+  modelScopes?: Record<string, import('./ormTypes').DomainNode[]>;
+  pinnedRecordIds?: string[];
+  layoutPrefs?: WorkspaceLayoutPrefsDto;
 }
 
 export interface WorkflowDto {

@@ -1,0 +1,43 @@
+{
+  "$schema": "../../schemas/task.schema.json",
+  "schemaVersion": "1.0.0",
+  "id": "TASK-2026-032",
+  "planId": "PLAN-2026-010",
+  "title": "Consolidate Design Tokens and Establish Accessible UI Primitives",
+  "description": "Make @craft/design-tokens the only color source, add the internal @craft/ui module structure, wrap React Aria Components behind CRAFT-owned primitives, and add the color, keyboard, and reduced-motion test harness.",
+  "addonScope": "packages/ui",
+  "ownerAgent": "Design Systems Agent",
+  "priority": "P0",
+  "status": "done",
+  "createdAt": "2026-12-18T07:08:00Z",
+  "updatedAt": "2026-12-18T15:35:00Z",
+  "completedAt": "2026-12-18T15:35:00Z",
+  "gateEvidence": [
+    {
+      "gate": "local",
+      "passed": true,
+      "verifiedAt": "2026-12-18T14:56:13Z"
+    }
+  ],
+  "deliverables": [
+    "packages/design-tokens/src",
+    "packages/ui/src",
+    "tools/lib/tokenLint.ts",
+    "packages/ui/src/primitives"
+  ],
+  "corpusRef": {
+    "domain": "architecture",
+    "corpusIds": ["QUR-002-282", "QUR-016-090", "QUR-067-003"],
+    "ontologyIds": ["ONT-ITQAN", "ONT-MIZAN", "ONT-AMANAH"],
+    "scoringMatrix": {
+      "corpusAlignment": 5.0,
+      "amanahSecurity": 4.9,
+      "kitabahAuditability": 4.9,
+      "mizanPrecision": 5.0,
+      "ihsanImpact": 4.8,
+      "weightedScore": 98.6,
+      "grade": "S"
+    },
+    "rationale": "Single-source tokens and accessible primitives remove visual drift with precise, verifiable rules, keeping every interface consistent and trustworthy."
+  }
+}

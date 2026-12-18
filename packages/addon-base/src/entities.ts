@@ -43,6 +43,10 @@ export interface WorkspaceRecord extends Partial<MagicAuditFields> {
   icon: 'company' | 'engineering' | 'product' | 'operations' | 'growth' | 'finance';
   memberCount: number;
   activeTasks: number;
+  defaultNavId?: string | null;
+  modelScopesJson?: string | null;
+  pinnedRecordIdsJson?: string | null;
+  layoutPrefsJson?: string | null;
 }
 
 export const WorkspaceSchema = new EntitySchema<WorkspaceRecord>({
@@ -54,6 +58,33 @@ export const WorkspaceSchema = new EntitySchema<WorkspaceRecord>({
     icon: { type: 'string' },
     memberCount: { type: 'number' },
     activeTasks: { type: 'number' },
+    defaultNavId: { type: 'string', nullable: true },
+    modelScopesJson: { type: 'text', nullable: true },
+    pinnedRecordIdsJson: { type: 'text', nullable: true },
+    layoutPrefsJson: { type: 'text', nullable: true },
+    ...MAGIC_PROPERTY_DEFS,
+  },
+});
+
+export interface CanvasGraphRecord extends Partial<MagicAuditFields> {
+  id: string;
+  kind: string;
+  title: string;
+  nodesJson: string;
+  edgesJson: string;
+  updatedAt: string;
+}
+
+export const CanvasGraphSchema = new EntitySchema<CanvasGraphRecord>({
+  name: 'CanvasGraph',
+  tableName: 'craft_canvas_graph',
+  properties: {
+    id: { type: 'string', primary: true },
+    kind: { type: 'string' },
+    title: { type: 'string' },
+    nodesJson: { type: 'text' },
+    edgesJson: { type: 'text' },
+    updatedAt: { type: 'string' },
     ...MAGIC_PROPERTY_DEFS,
   },
 });

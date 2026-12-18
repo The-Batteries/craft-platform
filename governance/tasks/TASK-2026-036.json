@@ -1,0 +1,43 @@
+{
+  "$schema": "../../schemas/task.schema.json",
+  "schemaVersion": "1.0.0",
+  "id": "TASK-2026-036",
+  "planId": "PLAN-2026-010",
+  "title": "Establish Canvas Graph Foundation with Addon Node Registry",
+  "description": "Lazy-load @xyflow/react on the Canvas route only, implement an addon-contributed node-type registry, persist graph JSON through the SDK audit path, and provide a keyboard-accessible list view of the same graph.",
+  "addonScope": "packages/ui",
+  "ownerAgent": "Frontend Architecture Agent",
+  "priority": "P2",
+  "status": "done",
+  "createdAt": "2026-12-18T07:08:00Z",
+  "updatedAt": "2026-12-18T15:20:00Z",
+  "completedAt": "2026-12-18T15:20:00Z",
+  "gateEvidence": [
+    {
+      "gate": "local",
+      "passed": true,
+      "verifiedAt": "2026-12-18T14:56:13Z"
+    }
+  ],
+  "dependsOn": ["TASK-2026-035"],
+  "deliverables": [
+    "apps/ops/src/surfaces/Canvas",
+    "packages/ui/src/canvas/nodeRegistry.ts",
+    "packages/ui/src/canvas/CanvasGraphList.tsx"
+  ],
+  "corpusRef": {
+    "domain": "intelligence",
+    "corpusIds": ["QUR-017-036", "QUR-002-275", "QUR-016-090"],
+    "ontologyIds": ["ONT-TABAYYUN", "ONT-ITQAN", "ONT-MIZAN"],
+    "scoringMatrix": {
+      "corpusAlignment": 4.8,
+      "amanahSecurity": 4.7,
+      "kitabahAuditability": 4.8,
+      "mizanPrecision": 4.9,
+      "ihsanImpact": 4.9,
+      "weightedScore": 96.3,
+      "grade": "S"
+    },
+    "rationale": "Visual orchestration clarifies complex relationships, while a keyboard-accessible equivalent and audited persistence keep the canvas precise and inclusive."
+  }
+}

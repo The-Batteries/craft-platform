@@ -5,6 +5,41 @@
   --font-display: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* CRAFT design tokens exposed as Tailwind utilities so feature code
+     never needs raw hex or arbitrary color utilities. */
+  --color-void: var(--craft-bg-void);
+  --color-obsidian: var(--craft-bg-obsidian);
+  --color-panel: var(--craft-bg-panel);
+  --color-elevated: var(--craft-bg-elevated);
+  --color-hairline: var(--craft-border-hairline);
+  --color-strong: var(--craft-border-strong);
+  --color-primary: var(--craft-text-primary);
+  --color-secondary: var(--craft-text-secondary);
+  --color-muted: var(--craft-text-muted);
+  --color-inverse: var(--craft-text-inverse);
+  --color-lime: var(--craft-accent-lime);
+  --color-cyan: var(--craft-accent-cyan);
+  --color-magenta: var(--craft-accent-magenta);
+  --color-amber: var(--craft-accent-amber);
+  --color-emerald: var(--craft-accent-emerald);
+  --color-signal-primary: var(--craft-signal-primary);
+  --color-signal-info: var(--craft-signal-info);
+  --color-signal-attention: var(--craft-signal-attention);
+  --color-signal-warning: var(--craft-signal-warning);
+  --color-signal-positive: var(--craft-signal-positive);
+  --color-status-running: var(--craft-status-running);
+  --color-status-blocked: var(--craft-status-blocked);
+  --color-status-failed: var(--craft-status-failed);
+  --color-status-succeeded: var(--craft-status-succeeded);
+  --color-surface-void: var(--craft-surface-void);
+  --color-surface-base: var(--craft-surface-base);
+  --color-surface-panel: var(--craft-surface-panel);
+  --color-surface-raised: var(--craft-surface-raised);
+  --color-surface-interactive: var(--craft-surface-interactive);
+  --color-border-subtle: var(--craft-border-subtle);
+  --color-border-default: var(--craft-border-default);
+  --color-border-focus: var(--craft-border-focus);
 }
 
 @layer base {

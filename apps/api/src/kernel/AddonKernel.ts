@@ -10,6 +10,9 @@ import {
   AuthSessionDto,
   AuthStatusDto,
   BootstrapMetadataResponse,
+  CanvasGraphDto,
+  CanvasGraphId,
+  CanvasGraphSaveInputDto,
   CRAFT_OS_VERSION,
   DashboardSnapshotResponse,
   DecisionAuditDto,
@@ -52,6 +55,10 @@ import {
   WebSearchReadResponse,
   WorkflowDto,
   WorkspaceDto,
+  WorkspaceContextDto,
+  WorkspaceLayoutPrefsDto,
+  WorkspaceUpdateDtoInput,
+  DomainNode,
   ALLOWED_ATTACHMENT_MIMETYPES,
 } from '@craft/contract';
 import {
@@ -67,6 +74,7 @@ import {
   type ActivityEventRecord,
   ActivityEventSchema,
   addonBase,
+  CanvasGraphSchema,
   type DecisionAuditRecord,
   DecisionAuditSchema,
   hashPassword,
@@ -101,6 +109,7 @@ import {
   EngineeringProviderSchema,
 } from '@craft/addon-engineering';
 import { addonOperations, OperationalItemSchema } from '@craft/addon-operations';
+import { addonRadar } from '@craft/addon-radar';
 import { createMikroOrmConfig } from '../mikro-orm.config';
 import {
   evaluateOperationalAction,
@@ -147,6 +156,7 @@ export const DEFAULT_ADDONS: AddonModule[] = [
   addonFinance,
   addonOrganization,
   addonOperations,
+  addonRadar,
   addonBase,
 ];
 
@@ -718,7 +728,9 @@ export class AddonKernel {
     model: string,
     req: WebSearchReadRequest,
   ): Promise<WebSearchReadResponse> {
-    return this.boundEnv(env).model(model).webSearchRead(req);
+    const scope = await this.resolveWorkspaceScope(env, model, req.workspaceId);
+    const domain = this.composeWorkspaceDomain(scope.scope, req.domain ?? []);
+    return this.boundEnv(env).model(model).webSearchRead({ ...req, domain });
   }
 
   async readRecord(
@@ -1018,7 +1030,9 @@ export class AddonKernel {
     model: string,
     req: ReadGroupRequest,
   ): Promise<ReadGroupResponse> {
-    return this.boundEnv(env).model(model).readGroup(req);
+    const scope = await this.resolveWorkspaceScope(env, model, req.workspaceId);
+    const domain = this.composeWorkspaceDomain(scope.scope, req.domain ?? []);
+    return this.boundEnv(env).model(model).readGroup({ ...req, domain });
   }
 
   async unlinkOrArchive(
@@ -1894,7 +1908,191 @@ export class AddonKernel {
       iconType: 'system',
       companyId: env.companyId,
     });
-    return { ...record };
+    return this.toWorkspaceDto(record);
+  }
+
+  private toWorkspaceDto(record: WorkspaceRecord): WorkspaceDto {
+    const parseJson = <T>(raw: string | null | undefined, fallback: T): T => {
+      if (!raw) return fallback;
+      try {
+        return JSON.parse(raw) as T;
+      } catch {
+        return fallback;
+      }
+    };
+    return {
+      id: record.id,
+      name: record.name,
+      icon: record.icon,
+      memberCount: record.memberCount,
+      activeTasks: record.activeTasks,
+      defaultNavId: (record.defaultNavId || undefined) as unknown as WorkspaceDto['defaultNavId'],
+      modelScopes: parseJson(record.modelScopesJson, {}),
+      pinnedRecordIds: parseJson(record.pinnedRecordIdsJson, []),
+      layoutPrefs: parseJson(record.layoutPrefsJson, {}),
+    };
+  }
+
+  async listWorkspaces(env: CraftEnv): Promise<WorkspaceDto[]> {
+    const em = this.getEm();
+    const rows = await em.find(WorkspaceSchema, { companyId: env.companyId });
+    return rows.map((row) => this.toWorkspaceDto(row));
+  }
+
+  private async findWorkspaceForEnv(env: CraftEnv, workspaceId: string): Promise<WorkspaceRecord> {
+    const em = this.getEm();
+    const row = await em.findOne(WorkspaceSchema, {
+      id: workspaceId,
+      companyId: env.companyId,
+    });
+    if (!row) {
+      throw new AccessDeniedError(`Unknown workspace "${workspaceId}" for company "${env.companyId}".`);
+    }
+    return row;
+  }
+
+  async getWorkspaceContext(env: CraftEnv, workspaceId: string): Promise<WorkspaceContextDto> {
+    const record = await this.findWorkspaceForEnv(env, workspaceId);
+    const workspace = this.toWorkspaceDto(record);
+    return {
+      workspace,
+      modelScopes: workspace.modelScopes ?? {},
+      pinnedRecordIds: workspace.pinnedRecordIds ?? [],
+      layoutPrefs: workspace.layoutPrefs ?? {},
+    };
+  }
+
+  async updateWorkspace(
+    env: CraftEnv,
+    workspaceId: string,
+    input: WorkspaceUpdateDtoInput,
+  ): Promise<WorkspaceDto> {
+    const em = this.getEm();
+    const record = await em.findOne(WorkspaceSchema, {
+      id: workspaceId,
+      companyId: env.companyId,
+    });
+    if (!record) {
+      throw new AccessDeniedError(
+        `Unknown workspace "${workspaceId}" for company "${env.companyId}".`,
+      );
+    }
+    const patch: Partial<WorkspaceRecord> = {};
+    if (input.name !== undefined) patch.name = input.name;
+    if (input.icon !== undefined) patch.icon = input.icon;
+    if (input.defaultNavId !== undefined) patch.defaultNavId = input.defaultNavId;
+    if (input.modelScopes !== undefined) {
+      patch.modelScopesJson = JSON.stringify(input.modelScopes);
+    }
+    if (input.pinnedRecordIds !== undefined) {
+      patch.pinnedRecordIdsJson = JSON.stringify(input.pinnedRecordIds);
+    }
+    if (input.layoutPrefs !== undefined) {
+      patch.layoutPrefsJson = JSON.stringify(input.layoutPrefs);
+    }
+    if (Object.keys(patch).length === 0) {
+      return this.toWorkspaceDto(record);
+    }
+    em.assign(record, patch);
+    await em.flush();
+    return this.toWorkspaceDto(record);
+  }
+
+  // -------------------- Canvas Graphs --------------------
+
+  async loadCanvasGraph(env: CraftEnv, kind: CanvasGraphId): Promise<CanvasGraphDto> {
+    const em = this.getEm();
+    const row = await em.findOne(CanvasGraphSchema, { id: kind, companyId: env.companyId });
+    const parse = <T>(raw: string): T => {
+      try {
+        return JSON.parse(raw) as T;
+      } catch {
+        return [] as T;
+      }
+    };
+    if (!row) {
+      return { id: kind, kind, title: `Canvas: ${kind}`, nodes: [], edges: [], updatedAt: '' };
+    }
+    return {
+      id: row.id,
+      kind,
+      title: row.title,
+      nodes: parse<CanvasGraphDto['nodes']>(row.nodesJson),
+      edges: parse<CanvasGraphDto['edges']>(row.edgesJson),
+      updatedAt: row.updatedAt,
+    };
+  }
+
+  /**
+   * Persists a canvas layout through the normal ORM write path, so the change
+   * lands in the audit trail exactly like a Workbench mutation.
+   */
+  async saveCanvasGraph(
+    env: CraftEnv,
+    kind: CanvasGraphId,
+    input: CanvasGraphSaveInputDto,
+  ): Promise<CanvasGraphDto> {
+    const em = this.getEm();
+    const updatedAt = new Date().toISOString();
+    const nodesJson = JSON.stringify(input.nodes);
+    const edgesJson = JSON.stringify(input.edges);
+    let row = await em.findOne(CanvasGraphSchema, { id: kind, companyId: env.companyId });
+    if (!row) {
+      em.persist(
+        em.create(CanvasGraphSchema, {
+          id: kind,
+          kind,
+          title: `Canvas: ${kind}`,
+          nodesJson,
+          edgesJson,
+          updatedAt,
+          companyId: env.companyId,
+        }),
+      );
+    } else {
+      em.assign(row, { nodesJson, edgesJson, updatedAt, writeUid: env.uid });
+    }
+    await em.flush();
+    row = await em.findOne(CanvasGraphSchema, { id: kind, companyId: env.companyId });
+    return {
+      id: kind,
+      kind,
+      title: row?.title ?? `Canvas: ${kind}`,
+      nodes: input.nodes,
+      edges: input.edges,
+      updatedAt,
+    };
+  }
+
+  /**
+   * Composes the active workspace's saved domain for a model with the caller's
+   * domain. Scope is AND-joined so a workspace can only narrow, never widen,
+   * what the user is already allowed to see.
+   */
+  async resolveWorkspaceScope(
+    env: CraftEnv,
+    model: string,
+    workspaceId?: string,
+  ): Promise<{ scope: DomainNode[]; layoutPrefs?: WorkspaceLayoutPrefsDto }> {
+    if (!workspaceId) return { scope: [] };
+    const record = await this.findWorkspaceForEnv(env, workspaceId);
+    const workspace = this.toWorkspaceDto(record);
+    const scoped = workspace.modelScopes?.[model] ?? [];
+    return {
+      scope: scoped,
+      layoutPrefs: workspace.layoutPrefs,
+    };
+  }
+
+  /**
+   * AND-joins two Polish-notation domains into a flat, implicitly AND-joined
+   * domain. `'&'` combinators are dropped because sequential top-level terms
+   * are already AND-joined by the ORM domain compiler.
+   */
+  private composeWorkspaceDomain(scope: DomainNode[], user: DomainNode[]): DomainNode[] {
+    const flatten = (nodes: DomainNode[]) => nodes.filter((node) => node !== '&');
+    const merged = [...flatten(scope), ...flatten(user)];
+    return merged.length > 0 ? merged : user;
   }
 
   async toggleEngineeringProvider(id: string): Promise<EngineeringProviderDto[]> {
@@ -2062,7 +2260,7 @@ export class AddonKernel {
 
     return {
       organizations: allowedOrgs.map((o): OrganizationDto => ({ ...o })),
-      workspaces: scopedWorkspaces.map((w): WorkspaceDto => ({ ...w })),
+      workspaces: scopedWorkspaces.map((w) => this.toWorkspaceDto(w)),
       workflows: workflows.map((wf): WorkflowDto => ({ ...wf })),
       healthSubsystems: healthSubsystems.map((h): HealthSubsystemDto => ({ ...h })),
       agents,

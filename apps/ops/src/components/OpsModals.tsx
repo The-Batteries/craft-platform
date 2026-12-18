@@ -761,7 +761,7 @@ export const InfoModal: React.FC<{
           />
           <div className="space-y-2 text-xs text-slate-200">
             <p>
-              All 7 Odoo-style addons are active on MikroORM! Open any OS module
+              All 8 Odoo-style addons are active on MikroORM! Open any OS module
               to switch between List, Kanban, and live Metadata Schema views.
             </p>
             <div className="flex flex-wrap gap-2">
